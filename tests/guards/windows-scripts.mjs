@@ -183,5 +183,85 @@ assert.match(readFileSync(path.join(folder, 'TrueThrills-Obnovit.ps1'), 'utf8'),
   'обновление запускает скрипт прямо из каталога, который само же переписывает по ходу работы');
 }
 
+/**
+ * Командные файлы Windows — только с концами строк CRLF.
+ *
+ * cmd.exe читает .cmd кусками и с одними LF после chcp 65001 теряет границы
+ * строк с кириллицей: обрывок слова уходит на выполнение как команда. У
+ * владельца выгрузка копии вместо работы печатала «'Копия' is not
+ * recognized…». Файлы хранятся в git байт в байт (.gitattributes: -text),
+ * поэтому сторожим сами байты, а заодно и правило в .gitattributes: без него
+ * git на чужой машине вправе перекодировать концы строк при выгрузке.
+ */
+let commands = 0;
+for (const dir of ['tools/windows', 'scripts']) {
+ for (const name of readdirSync(path.join(root, dir)).filter((f) => /\.(cmd|bat)$/i.test(f)).sort()) {
+  commands += 1;
+  const where = dir + '/' + name;
+  const bytes = readFileSync(path.join(root, dir, name));
+  assert.ok(!bytes.subarray(0, 3).equals(BOM),
+   where + ' начинается с метки UTF-8: cmd.exe напечатает её мусором перед первой командой');
+  const bare = [];
+  bytes.forEach((b, at) => { if (b === 0x0a && bytes[at - 1] !== 0x0d) bare.push(at); });
+  const line = (at) => bytes.subarray(0, at).toString('latin1').split('\n').length;
+  assert.equal(bare.length, 0,
+   where + ' — строки с одним LF без CR (строка ' + (bare.length ? line(bare[0]) : 0) +
+   '): cmd.exe разорвёт кириллицу и выполнит обрывки слов как команды');
+ }
+}
+assert.ok(commands >= 6, 'командных файлов нашлось всего ' + commands + ' — проверка смотрит не туда');
+{
+ const attributes = readFileSync(path.join(root, '.gitattributes'), 'utf8').split(/\r?\n/).map((l) => l.trim());
+ for (const pattern of ['*.cmd', '*.bat'])
+  assert.ok(attributes.includes(pattern + ' -text'),
+   '.gitattributes не держит ' + pattern + ' байт в байт (-text): git на чужой машине перекодирует CRLF в LF');
+}
+
+/**
+ * Выгрузка копии с паролем: ответ сервера и сам пароль.
+ *
+ * Обе беды были у владельца на деле. Первая: проверка ответа знала только
+ * имя открытой копии, а зашифрованная называется backup.tar.gz.enc — выгрузка
+ * с паролем обрывалась на «Invalid backup response». Вторая: пароль шёл в ssh
+ * как есть, а Windows PowerShell 5.1 перекодирует такую строку, дописывает CRLF
+ * и при UTF-8 ставит метку BOM — копия шифровалась не тем паролем, что ввёл
+ * владелец, и не открывалась. Как пароль переживает дорогу на деле, проверяет
+ * tests/integration/backup-export.mjs; здесь — что скрипт идёт этой дорогой.
+ */
+{
+ const server = readFileSync(path.join(folder, 'TrueThrills-Server.ps1'), 'utf8');
+ const exporter = readFileSync(path.join(root, 'server/export-backup.sh'), 'utf8');
+
+ // Имена, которые выдаёт экспорт, берутся из него самого, а не переписываются сюда.
+ const names = [...exporter.matchAll(/^\s*name=(\S+)\s*$/gm)].map((m) => m[1]);
+ assert.ok(names.includes('backup.tar.gz') && names.includes('backup.tar.gz.enc'),
+  'server/export-backup.sh больше не называет копии backup.tar.gz и backup.tar.gz.enc — проверка смотрит не туда: ' + names.join(', '));
+ const check = server.match(/\$Info\.path -notmatch '([^']+)'/);
+ assert.ok(check, 'в TrueThrills-Server.ps1 больше нет проверки пути копии в ответе сервера');
+ const pattern = new RegExp(check[1], 'i');       // -notmatch в PowerShell не различает регистр
+ for (const name of names)
+  assert.match('/var/tmp/TrueThrills-export-AbC12345/' + name, pattern,
+   'проверка ответа сервера отбрасывает копию ' + name + ' — выгрузка оборвётся на «Invalid backup response»');
+ for (const bad of ['/var/tmp/TrueThrills-export-AbC12345/backup.tar.gz.enc.sh', '/etc/TrueThrills-export-AbC12345/backup.tar.gz',
+  '/var/tmp/TrueThrills-export-../backup.tar.gz'])
+  assert.doesNotMatch(bad, pattern, 'проверка ответа сервера пропускает чужой путь ' + bad + ' — его удалят после скачивания');
+
+ const from = server.indexOf('if($Pass){');
+ assert.ok(from > 0, 'в TrueThrills-Server.ps1 больше нет выгрузки с паролем');
+ const block = server.slice(from, server.indexOf('}else{', from)).split('\n').filter((l) => !/^\s*#/.test(l)).join('\n');
+ assert.match(block, /\$Encoded\s*=\s*\[Convert\]::ToBase64String\(\[Text\.Encoding\]::UTF8\.GetBytes\(\$Pass\)\)/,
+  'пароль не переводится в base64 из байт UTF-8 — восстановление (UTF8.GetBytes) его не узнает');
+ const call = block.split('\n').find((l) => /&\s+ssh\b/.test(l));
+ assert.ok(call, 'в выгрузке с паролем больше нет вызова ssh');
+ assert.match(call, /\$Encoded\s*\|\s*&\s+ssh\b/,
+  'в ssh снова уходит сам пароль, а не base64: PowerShell 5.1 перекодирует его и допишет CRLF или BOM — копию не открыть');
+ assert.ok(!/\$Pass\s*\|/.test(block), 'сам пароль снова уходит в канал родной программы: ' + call.trim());
+ assert.match(call, /BACKUP_PASSPHRASE=\$\(base64 -di\)/,
+  'сервер не раскодирует пароль через base64 -di: CRLF и метка BOM попадут в пароль копии');
+ assert.ok(!/read -r/.test(call), 'сервер снова читает пароль через read -r — он оставляет \\r от Windows в пароле');
+}
+
+console.log('PASS: все ' + commands + ' командных файла Windows — с концами строк CRLF и без метки, ' +
+ 'проверка ответа сервера принимает обе копии — открытую и зашифрованную, а пароль от копии едет на сервер в base64');
 console.log('PASS: все ' + checked + ' скрипта PowerShell с кириллицей начинаются с метки UTF-8, а все ' + guarded +
  ' вызова ssh и scp прикрыты от собственного потока ошибок; из вывода обновления прячутся только чужие объявления, молчание службы по-прежнему называется словами, а скрипты обслуживания берутся из кода на сервере, а не с компьютера владельца');

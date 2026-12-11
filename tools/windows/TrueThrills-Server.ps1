@@ -101,8 +101,18 @@ if($Pass){
  # sudo -E не годится: он вправе отбросить переменную, и копия уехала бы
  # открытой. Пароль читается уже под sudo, из стандартного ввода, и живёт
  # только в окружении дочернего процесса — в списке процессов его не видно.
+ #
+ # Пароль едет в base64, а не как есть. Так было: Windows PowerShell 5.1,
+ # передавая строку в родную программу, перекодирует её по $OutputEncoding
+ # (по умолчанию ASCII — кириллица становится «?»), дописывает CRLF, а с
+ # кодировкой UTF-8 ещё и ставит метку BOM впереди. Сервер шифровал копию
+ # паролем с лишним \r или BOM, и владелец не мог открыть её своим паролем,
+ # хотя вводил его без ошибки. base64 — чистая латиница: перекодировать в нём
+ # нечего, а base64 -di на сервере пропускает и CRLF, и метку BOM.
+ $Encoded=[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Pass))
  $Was=$ErrorActionPreference; $ErrorActionPreference='Continue'
- try{ $Reply=$Pass | & ssh @SshOptions $Server 'cd /opt/truethrills && sudo sh -c ''read -r p; BACKUP_PASSPHRASE="$p" bash server/export-backup.sh''' } finally{ $ErrorActionPreference=$Was }
+ try{ $Reply=$Encoded | & ssh @SshOptions $Server 'cd /opt/truethrills && sudo sh -c ''BACKUP_PASSPHRASE=$(base64 -di) bash server/export-backup.sh''' } finally{ $ErrorActionPreference=$Was }
+ $Encoded=$null
  if($LASTEXITCODE -ne 0){throw 'SSH command failed. See the message above.'}
 }else{
  Write-Warning 'Пароль не задан: копия уедет открытой, а в ней .env и приватные ключи.'
@@ -110,7 +120,9 @@ if($Pass){
 }
 $Pass=$null
 $Info=($Reply -join "`n") | ConvertFrom-Json
-if($Info.path -notmatch '^/var/tmp/TrueThrills-export-[A-Za-z0-9]+/backup\.tar\.gz$' -or $Info.sha256 -notmatch '^[a-f0-9]{64}$'){throw 'Invalid backup response.'}
+# Зашифрованная копия называется backup.tar.gz.enc: раньше проверка её
+# отбрасывала, и выгрузка с паролем обрывалась на «Invalid backup response».
+if($Info.path -notmatch '^/var/tmp/TrueThrills-export-[A-Za-z0-9]+/backup\.tar\.gz(\.enc)?$' -or $Info.sha256 -notmatch '^[a-f0-9]{64}$'){throw 'Invalid backup response.'}
 New-Item -ItemType Directory -Force -Path $BackupDirectory | Out-Null
 # Имя отражает, закрыта копия или нет: открытую нельзя принять за закрытую.
 $Suffix=if($Info.encrypted){'.tar.gz.enc'}else{'.tar.gz'}
