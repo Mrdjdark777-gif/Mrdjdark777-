@@ -10,7 +10,12 @@ concurrency:
   cancel-in-progress: true
 jobs:
   check:
-    runs-on: ubuntu-latest
+    # Машина закреплена. ubuntu-latest в декабре 2026 стал Ubuntu 26.04, и
+    # закреплённый Playwright отказался ставить браузер: «Playwright does not
+    # support ffmpeg on ubuntu26.04-x64» — браузерные проверки не запускались
+    # вовсе, хотя код был исправен. Переезжать на новую машину — вместе с
+    # новым Playwright и отдельным коммитом.
+    runs-on: ubuntu-24.04
     # Браузерные наборы, дизайн, читалка, плеер и главная идут друг за другом.
     timeout-minutes: 45
     steps:
