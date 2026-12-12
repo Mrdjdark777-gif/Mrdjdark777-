@@ -1,145 +1,212 @@
 # True Thrills
 
-Свой канал историй, аудио, видео и прямых эфиров на собственном сервере.
-Один код обслуживает:
-- сайт;
-- приложение слушателя для Android;
-- студию автора для Windows.
+**True Thrills** is a self-hosted media platform for one channel: audio stories,
+podcasts, music, video, written stories and live audio streams, served from the
+channel's own server. One codebase powers three products:
 
-Поддержка канала — только добровольная. Выпуски доступны с сервера,
-даже когда компьютер автора выключен. Компьютер нужен только на время
-записи и эфира.
+- **the website and web app** — truethrills.com;
+- **the listener app for Android** — background playback, lock-screen controls
+  and notifications;
+- **the author studio for Windows** — publishing, recording and going live.
 
-Правообладатель и условия — в `LICENSE`.
+All content is free; the channel is supported by voluntary donations only.
+Published episodes are served by the server even when the author's computer is
+off; the computer is needed only while recording or streaming.
 
-## С чего начать
+The rights holder and the licence terms are in [`LICENSE`](LICENSE): all rights
+reserved.
 
-| Кто вы | Что читать |
+## Features
+
+- **Listening** — audio episodes served byte for byte with seeking (HTTP Range),
+  a player with a waveform, speed, sleep timer and "Next", "Continue" from the
+  stopping point; progress is kept on the device only.
+- **Live streams** — the studio sends 2-second Opus chunks over HTTPS; a server
+  worker turns them into HLS (AAC 320 kbit/s) for listeners and publishes the
+  recording to the live archive when the stream ends.
+- **Reading** — a book-style reader with real page layout, a WebGL page turn,
+  themes, font sizes and bookmarks.
+- **Video** — safe embeds of YouTube (privacy-enhanced), Rutube, VK and TikTok.
+- **Notifications** — Web Push in browsers and Firebase Cloud Messaging on
+  Android, by category, without accounts.
+- **Four languages** — Russian, Ukrainian, Romanian and Italian, chosen from the
+  device language; a missing translation key fails the build.
+- **Privacy by design** — no listener accounts, no analytics or trackers, IP
+  addresses never stored in clear form; the privacy policy and terms are in the
+  app (`/privacy`, `/rules`).
+- **Operations** — one-click updates with a verified backup and rollback, daily
+  verified backups, encrypted off-server copies, monitoring with Telegram
+  alerts, a monthly traffic cap, hardened server defaults.
+
+## Architecture
+
+| Part | Technology | Location |
+|---|---|---|
+| Server and web interface | Next.js 16 (App Router), React 19, TypeScript, Tailwind 4, SQLite (drizzle-orm, better-sqlite3) | `app/`, `components/`, `hooks/`, `lib/`, `db/`, `drizzle/` |
+| Live worker | Node.js + FFmpeg, a separate systemd service | `server/live-worker.mjs` |
+| Android listener app | Java, WebView, Media3/ExoPlayer, Firebase Cloud Messaging | `android/` |
+| Windows author studio | C++, Microsoft Edge WebView2 | `desktop/` |
+| Server maintenance | Bash and Node.js scripts, systemd units and timers, nginx | `server/` |
+| Owner's Windows tools | PowerShell and `.cmd` launchers | `tools/windows/` |
+
+Both native apps are shells around the same web interface: a server update
+changes the interface everywhere without a new app build. Native builds are
+needed only when the player, notifications or the bridge change.
+
+Current versions: web 0.9.3, Android 0.9.4 (versionCode 24, targetSdk 36),
+Windows studio 0.9.3. Node.js `>=22.13.0 <23`.
+
+A complete description for a newcomer: [docs/owner/PROJECT-BRIEF.md](docs/owner/PROJECT-BRIEF.md).
+
+## Where to start
+
+| You are | Read |
 |---|---|
-| Принимаете проект на проверку | [docs/owner/ЧИТАТЬ-ПЕРВЫМ.md](docs/owner/ЧИТАТЬ-ПЕРВЫМ.md) — разделено для инженеров и юристов |
-| Владелец, выкладка и обслуживание | [docs/owner/START-HERE-RU.md](docs/owner/START-HERE-RU.md) |
-| Нужен весь проект одним документом | [docs/owner/PROJECT-BRIEF-RU.md](docs/owner/PROJECT-BRIEF-RU.md) |
-| Продолжаете разработку | [docs/owner/PROJECT-CONTEXT.md](docs/owner/PROJECT-CONTEXT.md), правила — [CLAUDE.md](CLAUDE.md) |
-| Что изменилось последним | [docs/owner/ИЗМЕНЕНО-СЕЙЧАС.md](docs/owner/ИЗМЕНЕНО-СЕЙЧАС.md) |
+| Reviewing the project (developer, lawyer, buyer) | [docs/owner/START-HERE.md](docs/owner/START-HERE.md) |
+| Continuing development (human or AI) | [docs/owner/HANDOFF.md](docs/owner/HANDOFF.md), then the rules in [CLAUDE.md](CLAUDE.md) |
+| Running the server | [docs/operations/OPERATIONS.md](docs/operations/OPERATIONS.md) |
+| Looking for the legal position | [docs/legal/RIGHTS.md](docs/legal/RIGHTS.md), [docs/legal/LEGAL.md](docs/legal/LEGAL.md) |
 
-## Карта репозитория
-
-```
-app/            страницы и API (Next.js 16, React 19, TypeScript)
-components/     интерфейс: studio/ — экраны, ui/ — общие элементы
-hooks/          захват звука, эфир, ширина экрана, программа для ПК
-lib/            общая логика: хранилище, проверки медиа, переводы (lib/i18n)
-db/ drizzle/    схема SQLite и миграции
-workers/        фоновый разбор аудио в браузере
-public/         статика, APK для скачивания (public/app)
-android/        приложение слушателя: Java, WebView, Media3, Firebase
-desktop/        студия автора для Windows: C++ и WebView2
-vendor/         сторонний CSS с лицензией рядом
-
-server/         всё, что работает на сервере (VPS):
-                update-safe.sh — обновление с копией и откатом;
-                install-operations.sh — службы и таймеры systemd;
-                live-worker.mjs — воркер эфира; monitor.mjs — мониторинг;
-                backup-*, export-backup.sh, verify-backup.mjs — копии и их проверка;
-                prune-*, server-cleanup.sh, data-status.mjs — уборка и отчёты;
-                vps-setup.sh, enable-https.sh — первая установка сервера
-tools/windows/  программы владельца для Windows: обновление сервера в один
-                клик, копия вне сервера, открытие копии
-tools/dev/      инструменты разработки: иконки, опись лицензий, выкладка APK
-scripts/        ТОЛЬКО переходники со старых адресов — см. ниже
-.claude/        роли и порядок работы для Claude Code (docs/owner/ECC-SETUP-RU.md)
-
-tests/unit/         чистая логика, без процессов и сети
-tests/integration/  временная база, сервер, ffmpeg, серверные скрипты
-tests/browser/      настоящая сборка в Chromium
-tests/sweeps/       большие обходы со снимками: дизайн, телефоны, читалка, плеер
-tests/guards/       порядок в самом репозитории (см. «Контроль»)
-tests/fixtures/     данные проверок: обложки, замок телефонной раскладки
-
-docs/owner/       передача проекта, контекст, что изменилось
-docs/releases/    описания выпусков
-docs/operations/  выкладка, обслуживание, TURN, процесс обновления, расходы и защита (COSTS-AND-SECURITY-RU.md)
-docs/audits/      ревизии и разборы
-docs/legal/       права, лицензии сторонних компонентов, персональные данные
-docs/design/      обложки, договор поверхностей (SURFACES-RU.md), редизайн ПК (DESKTOP-REDESIGN-RU.md)
-```
-
-### Почему есть `scripts/`
-
-Серверные скрипты переехали в `server/`, программы для Windows — в
-`tools/windows/` (9 октября 2026). Старые адреса продолжают работать, потому
-что ими пользуются:
-- программа обновления на компьютере владельца. Это старая копия из архива: она копирует с сервера `scripts/update-safe.sh`, `scripts/backup-data.mjs` и `scripts/verify-backup.mjs`;
-- таймеры и службы, записанные прежней установкой;
-- команды из старых инструкций.
-
-В `scripts/` лежат только переходники в две-три строки. Править нужно
-`server/` и `tools/`. За этим следит `tests/guards/compat-shims.mjs`:
-- у каждого файла есть переходник;
-- переходник ведёт куда нужно;
-- обновление из старой программы доходит до `server/update-safe.sh`.
-
-## Поверхности
-
-Сайт сам определяет, кто его открыл, и даёт каждому свой каркас:
-- **телефон и сенсорный планшет** — телефонный каркас;
-- **слушатель на ПК** — сайт «Студия звука» с боковым меню;
-- **программа для ПК** — то же, но без ссылки «Скачать приложение»;
-- **автор** — студия;
-- **Android** — родной плеер.
-
-Договор описан в [docs/design/SURFACES-RU.md](docs/design/SURFACES-RU.md), его держит `tests/browser/surfaces.mjs`.
-
-## Проверки
+## Getting started
 
 ```bash
 npm ci
+cp .env.example .env      # then set ADMIN_PASSWORD and SESSION_SECRET
+npm run dev
+```
+
+Production runs on Ubuntu behind nginx; the first installation is
+`server/vps-setup.sh`, every later update `server/update-safe.sh` (see the
+operations guide).
+
+## Checks
+
+```bash
 npm run lint
-npm test                # сборка + test:guards + test:unit + test:integration (браузер не нужен)
-npm run test:live       # настоящий конвейер эфира: FFmpeg и HLS
-npm run test:browser    # браузерные проверки; нужен Chrome: npx playwright install chrome chromium
-npm run test:design     # снимки на production-сборке, замок телефонной раскладки
+npm test                # build + test:guards + test:unit + test:integration (no browser needed)
+npm run test:live       # the real live pipeline: FFmpeg and HLS
+npm run test:browser    # browser checks; needs Chrome: npx playwright install chrome chromium
+npm run test:design     # screenshots of a production build, the phone layout lock
 npm run test:reader && npm run test:player-enhancements && npm run test:home-depth && npm run test:phones
 ```
 
-Браузерным проверкам можно указать браузер: `TT_BROWSER_EXECUTABLE=/путь/к/chrome`.
+Browser checks accept a browser path: `TT_BROWSER_EXECUTABLE=/path/to/chrome`.
 
-### Контроль
+### Guards
 
-- `tests/guards/suite-complete.mjs` — каждая проверка лежит в своей папке и
-  запускается сценарием этой папки; ни одна не осталась без запуска.
-- `tests/guards/selectors-alive.mjs` — проверки не ищут на страницах того, чего
-  в продукте больше нет.
-- `tests/guards/doc-links.mjs` — ссылки и пути в документах ведут на то, что есть.
-- `tests/guards/compat-shims.mjs` — старые адреса скриптов работают.
+- `tests/guards/suite-complete.mjs` — every check sits in its folder and runs
+  from that folder's script; none is left unrun.
+- `tests/guards/selectors-alive.mjs` — checks do not look for things the product
+  no longer has.
+- `tests/guards/doc-links.mjs` — links and paths in documents point to things
+  that exist.
+- `tests/guards/compat-shims.mjs` — the old script paths still work.
 - `tests/guards/licenses.mjs`, `legal-docs.mjs`, `i18n-keys.mjs`,
-  `windows-scripts.mjs`, `service-hardening.mjs` — лицензии, правовые
-  документы, переводы, кодировки скриптов Windows, права служб на сервере.
+  `windows-scripts.mjs`, `service-hardening.mjs` — licences, legal documents and
+  their promises, translations, Windows script encodings and line endings,
+  server service permissions.
 
-Новые проверки прогоняются мутацией: код ломают нарочно и убеждаются, что
-проверка называет поломку словами (см. `CLAUDE.md`).
+New checks are run by mutation: the code is broken on purpose to make sure the
+check names the breakage (see `CLAUDE.md`).
 
-CI — `.github/workflows/web-checks.yml`. Он запускает `npm test`, затем ставит браузер и прогоняет браузерные проверки и обходы. Сборка APK — `android-build.yml`, программы для Windows — `desktop-build.yml`.
+CI: `.github/workflows/web-checks.yml` runs on every push to
+`design/six-screens` and every pull request — lint, `npm test`, then the browser
+checks and walkthroughs. `android-build.yml` builds the APK and
+`desktop-build.yml` the Windows installer when their folders change.
+Dependabot watches dependencies for security updates.
 
-## Ветки
+## Repository map
 
-| Ветка | Роль |
+```
+app/            pages and API routes
+components/     interface: studio/ — screens, ui/ — shared elements
+hooks/          sound capture, live, screen width, the Windows program
+lib/            shared logic: storage, media checks, translations (lib/i18n), legal texts (lib/legal)
+db/ drizzle/    SQLite schema and migrations
+workers/        a browser worker that parses audio files
+public/         static files, the downloadable APK (public/app)
+android/        the listener app: Java, WebView, Media3, Firebase
+desktop/        the Windows author studio: C++ and WebView2
+vendor/         vendored CSS with its licence next to it
+
+server/         everything that runs on the server (VPS):
+                update-safe.sh — update with a backup and rollback;
+                install-operations.sh — systemd services and timers, hardening;
+                live-worker.mjs — the live worker; monitor.mjs, notify.mjs — monitoring and alerts;
+                backup-*, export-backup.sh, verify-backup.mjs — backups and their verification;
+                prune-*, server-cleanup.sh, data-status.mjs — cleanup and reports;
+                vps-setup.sh, enable-https.sh — first-time server setup
+tools/windows/  the owner's Windows programs: one-click server update,
+                encrypted off-server backup, opening a backup
+tools/dev/      development tools: icons, the licence inventory, APK publishing
+scripts/        ONLY forwarders from old paths — see below
+.claude/        roles and workflow for AI assistants (docs/owner/ECC-SETUP.md)
+
+tests/unit/         pure logic, no processes or network
+tests/integration/  temporary database, server, ffmpeg, server scripts
+tests/browser/      the real build in Chromium
+tests/sweeps/       large walkthroughs with screenshots: design, phones, reader, player
+tests/guards/       order in the repository itself (see "Guards")
+tests/fixtures/     test data: covers, the phone layout lock
+
+docs/owner/       start here, handoff, the project brief, AI assistant setup
+docs/releases/    release notes and the work log
+docs/operations/  server operations, costs and security, update workflow, TURN (historical)
+docs/audits/      reviews and audits
+docs/legal/       rights, third-party licences, personal data, the legal overview
+docs/design/      covers guide, the surfaces contract, the PC redesign
+```
+
+### Why `scripts/` exists
+
+Server scripts moved to `server/` and the Windows programs to `tools/windows/`
+on 9 October 2026. The old paths keep working because they are still used by:
+- the update program on the owner's computer — an older copy that fetches
+  `scripts/update-safe.sh`, `scripts/backup-data.mjs`,
+  `scripts/verify-backup.mjs` and `scripts/export-backup.sh` from the server;
+- timers and services written by the earlier installation;
+- commands from older instructions.
+
+`scripts/` contains only two- or three-line forwarders. Edit `server/` and
+`tools/`. `tests/guards/compat-shims.mjs` makes sure that every file has a
+forwarder, that each forwarder points to the right place, and that an update
+from the old program reaches `server/update-safe.sh`.
+
+## Surfaces
+
+The site detects who opened it and gives each their own shell:
+- **phone and touch tablet** — the phone shell with a bottom bar;
+- **listener on a PC** — the "Sound Studio" site with sections in the top bar;
+- **the Windows program** — the same, without "Get the app";
+- **the author** — the studio;
+- **Android** — the native player.
+
+The contract is in [docs/design/SURFACES.md](docs/design/SURFACES.md) and is
+enforced by `tests/browser/surfaces.mjs`.
+
+## Branches
+
+| Branch | Role |
 |---|---|
-| `design/six-screens` | основная и ветка по умолчанию на GitHub: с неё обновляется сервер (только перемотка вперёд, история не переписывается), на ней CI и сборки APK и EXE |
-| `feature/plugin-system-v1` | черновик владельца (PR №5), не трогается |
-| `fix/…`, `claude/…` | рабочие ветки; GitHub удаляет их сам после слияния PR |
+| `design/six-screens` | main and default branch: the server updates from it (fast-forward only, history is never rewritten); CI and the APK and EXE builds run on it |
+| `feature/plugin-system-v1` | the owner's draft (PR #5), left as is |
+| `fix/…`, `claude/…` and other topic branches | working branches; GitHub deletes them after a pull request is merged |
 
-Других веток нет. 12 декабря 2026 владелец удалил все влитые ветки и
-`design/cinema-home`. Шрифты и порядок сюжетов главной из неё уже на сайте,
-неподключённый набросок блока студии не сохранён. Telegram-бот по Blender
-(бывшая ветка `blender-helper-bot`) переехал в отдельный приватный репозиторий
-`Mrdjdark777-gif/blender-helper-bot` со всей историей.
+On 12 December 2026 all merged branches and `design/cinema-home` were deleted.
+The Telegram bot for Blender (formerly the `blender-helper-bot` branch) moved
+with its full history to its own private repository
+`Mrdjdark777-gif/blender-helper-bot`.
 
-Ветку по умолчанию и удаление веток владелец делает в веб-интерфейсе GitHub:
-доступ, через который работает помощник, менять ветки и настройки репозитория
-не может (ответ 403).
+## Security and secrets
 
-## Чего в репозитории нет и не должно быть
+The SSH key, the server `.env`, `firebase-service-account.json` and the APK
+signing key are never in the repository, in archives or in conversations; they
+stay with the owner, on the server and in GitHub Secrets. Checked across every
+branch and every version of every file on 12 December 2026. Server hardening and
+costs: [docs/operations/COSTS-AND-SECURITY.md](docs/operations/COSTS-AND-SECURITY.md).
 
-Ключ SSH, `.env` сервера, `firebase-service-account.json`, ключ подписи APK.
-Всё это хранится только у владельца, не в архивах и не в переписке.
+## Licence
+
+Proprietary. See [`LICENSE`](LICENSE). Third-party components keep their own
+licences: [docs/legal/LICENSES.md](docs/legal/LICENSES.md) and
+`docs/legal/third-party-licenses.csv`.

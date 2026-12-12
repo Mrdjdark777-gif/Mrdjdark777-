@@ -1,21 +1,54 @@
-# True Thrills — единое обновление, 29 сентября 2026
+# True Thrills — unified update, home depth, 29 September 2026
 
-База: d863ce0e288649bb3bfa22fc190726a0b5bb6348, design/six-screens.
-Это полные файлы приложения плюс установщик. Архив заменяет предыдущий Unified-Update и Reading-Player-Update: последовательно устанавливать их не нужно.
+> English version of the original Russian record. The original text: [`docs/audits/HOME-DEPTH-2026-09-29.md` at commit 7a10ef6](https://github.com/Mrdjdark777-gif/Mrdjdark777-/blob/7a10ef6/docs/audits/HOME-DEPTH-2026-09-29.md).
 
-## Главная
-Афиша сохраняет пропорцию 4:5 и обрезку сверху, принятую с Claude. Ширина на телефоне — min(100%, 344px, 42svh), высота около 52.5% окна или меньше. На 390×844 это 344×430, на низких телефонах уменьшается. Поля, радиус 28px, мягкая тень. Главная может прокручиваться: не сжимаем текст и кнопки ради размещения всего на маленьком экране.
+Base: d863ce0e288649bb3bfa22fc190726a0b5bb6348, `design/six-screens`. The
+package was full app files plus an installer; it replaced the earlier
+Unified-Update and Reading-Player-Update archives.
 
-Квадратное свечение создавали большие цветные тени, обрезанные тесной областью карусели. Теперь у карусели запас 12px сверху, 22px снизу; тени нейтральные и компактные, контур и внутренний блик повторяют скругление 26px. Небольшой наклон только при наведении мышью, мягкое сжатие при нажатии; reduced-motion отключает движение. Нет постоянного вращения, гироскопа или дополнительного WebGL. Существующие обработчики и вибрация не менялись.
+## Home page
 
-При отсутствующей/битой обложке реальное название снова видно. Цветовая гамма сохранена. Выбор фокусной точки обложки в студии — возможная следующая доработка, сейчас не реализован.
+The poster keeps the 4:5 proportion and the top crop accepted from Claude. Its
+width on a phone is `min(100%, 344px, 42svh)`, its height about 52.5% of the
+window or less: 344×430 at 390×844, smaller on short phones. Margins, a 28 px
+radius, a soft shadow. The home page may scroll: text and buttons are not
+squeezed to fit everything on a small screen.
 
-## Включён предыдущий этап
-Изменения Claude до d863ce0, включая shimmer и удаление штампа сборки, сохранены. Включены полноэкранная читалка с бирюзовой полосой, ранее исправленные ползунки, safe area и перелистывание; анимированное сердце плеера, кнопки поделиться подкастом, счётчики открытий рассказов и запусков подкастов в студии. Счётчики не означают уникальных слушателей или дочитывания; видео не учитываются. Подробности в прежнем HANDOFF ниже и документации source/docs.
+The square glow came from large coloured shadows clipped by the tight carousel
+area. Now the carousel has 12 px of room above and 22 px below; shadows are
+neutral and compact; the outline and inner highlight follow the 26 px radius. A
+slight tilt only on mouse hover, a soft press on tap; reduced-motion turns the
+motion off. No constant rotation, gyroscope or extra WebGL. Existing handlers
+and haptics did not change.
 
-## Проверки и ограничения
-Целевая проверка test:home-depth использует настоящий собранный интерфейс и тестовые ответы API: 320×568, 360×640, 390×844, 412×915, 1024×573; геометрия афиши, доступность кнопки, отсутствие горизонтального переполнения, карусель, фокус, reduced-motion, битая обложка. Скриншоты preview — тестовый контент, не снимки опубликованного сервера.
+With a missing or broken cover the real title is visible again. The colour
+scheme is kept. Choosing a focal point of a cover in the studio is a possible
+next step and was not implemented.
 
-Полный test:design был запущен на предыдущем проходе, но НЕ завершился успешно: сбой нативного better-sqlite3/Node и затем ожидания support-button. Нельзя считать весь визуальный набор зелёным. Эталоны обновляются только для главной 360/390 по целевой проверке; остальные сохранены. Claude должен прогнать полный набор в исправной среде.
+## Earlier stage included
 
-Реальный Android, Windows и сервер здесь не проверены. Новый APK/EXE не собран; имеющийся APK внутри полной копии — прежний. Установка обновляет веб-часть через существующий официальный серверный скрипт. Установщик проверяет хеши, останавливается при неизвестных изменениях, выполняет проверки, пушит коммит и проверяет ExpectedCommit сервера. Автоматический откат при любой ошибке не обещается. Обновлять вне эфира.
+Claude's changes up to d863ce0, including the shimmer and the removal of the
+build stamp, were kept. Included: the full-screen reader with a turquoise bar,
+the previously fixed sliders, safe areas and page turning; the animated heart
+in the player, podcast share buttons, counters of story opens and podcast starts
+in the studio. The counters do not mean unique listeners or completed reading;
+video is not counted.
+
+## Checks and limits
+
+The targeted `test:home-depth` check uses the real built interface and test API
+responses at 320×568, 360×640, 390×844, 412×915 and 1024×573: poster geometry,
+button accessibility, no horizontal overflow, the carousel, focus,
+reduced-motion, a broken cover. Preview screenshots use test content, not the
+published server.
+
+The full `test:design` was started on an earlier pass but did NOT finish
+successfully at the time (a native better-sqlite3/Node failure and then waiting
+for the support button). Reference images were updated only for the 360/390
+home page; the rest were kept. Claude had to run the full set in a working
+environment (it has since been green in CI).
+
+Real Android, Windows and server were not checked. No new APK/EXE was built.
+The installer checked hashes, stopped on unknown changes, ran the checks, pushed
+the commit and checked the server's `ExpectedCommit`. An automatic rollback on
+any error was not promised. Update outside a live stream.

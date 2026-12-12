@@ -214,7 +214,7 @@ assert.match(install, /chown root:truethrills \/opt\/truethrills\/\.env/,
  const notice = existsSync(path.join(root, 'vendor/page-curl-shader.LICENSE.txt'));
  assert.equal(borrowed, notice,
   borrowed
-   ? 'в читалке снова заимствованный шейдер — положи рядом его лицензию и впиши в docs/legal/LICENSES-RU.md'
+   ? 'в читалке снова заимствованный шейдер — положи рядом его лицензию и впиши в docs/legal/LICENSES.md'
    : 'чужого шейдера в читалке нет, а уведомление о его лицензии осталось — убери его');
 
  const health = readFileSync(path.join(root, 'app/api/health/route.ts'), 'utf8');

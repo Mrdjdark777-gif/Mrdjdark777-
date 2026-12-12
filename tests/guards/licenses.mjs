@@ -25,10 +25,10 @@ const saved=readFileSync(path.join(root,'docs','legal','third-party-licenses.csv
 assert.equal(csv(rows),saved,'docs/legal/third-party-licenses.csv разошёлся с package-lock.json — обнови: node tools/dev/license-inventory.mjs --write');
 
 // Лицензии, уезжающие в поставку. Разрешительные вопросов не вызывают;
-// всё остальное разобрано поимённо в docs/legal/LICENSES-RU.md, и новая такая
+// всё остальное разобрано поимённо в docs/legal/LICENSES.md, и новая такая
 // лицензия обязана пройти через тот же разбор, а не появиться незаметно.
 const PERMISSIVE=new Set(['MIT','ISC','Apache-2.0','BSD-2-Clause','BSD-3-Clause','0BSD','BlueOak-1.0.0','CC0-1.0','Unlicense','(MIT OR WTFPL)','(BSD-2-Clause OR MIT OR Apache-2.0)']);
-// Разобранные поимённо в docs/legal/LICENSES-RU.md. Сборки sharp перечислены
+// Разобранные поимённо в docs/legal/LICENSES.md. Сборки sharp перечислены
 // префиксом: lock содержит вариант под каждую платформу, и это одна и та же
 // библиотека с одними и теми же условиями, а не десяток разных решений.
 const REVIEWED=[p=>p==='mediabunny',p=>p==='caniuse-lite',p=>p.startsWith('@img/sharp-')];
@@ -39,9 +39,9 @@ assert.ok(shipped.length>50,'список поставки подозрител�
 
 const unreviewed=shipped.filter(r=>!PERMISSIVE.has(r.license)&&!reviewed(r.name));
 assert.deepEqual(unreviewed.map(r=>r.name+' ('+r.license+')'),[],
- 'в поставке появились пакеты с неразобранной лицензией: разбери их в docs/legal/LICENSES-RU.md и добавь сюда');
+ 'в поставке появились пакеты с неразобранной лицензией: разбери их в docs/legal/LICENSES.md и добавь сюда');
 
-const missing=rows.filter(r=>r.license==='НЕ УКАЗАНА'&&r.shipped);
+const missing=rows.filter(r=>r.license==='UNSPECIFIED'&&r.shipped);
 assert.deepEqual(missing.map(r=>r.name),[],'в поставке есть пакеты без указанной лицензии — так отдавать продукт нельзя');
 
 // Имя правообладателя живёт только в документах. Автор попросил убрать его
@@ -55,8 +55,8 @@ assert.deepEqual(missing.map(r=>r.name),[],'в поставке есть пак�
 const HOLDER='Dumitru Paiul';
 const DOCUMENTS=[
  ['LICENSE','файл лицензии'],
- ['docs/legal/RIGHTS-RU.md','разбор прав'],
- ['docs/owner/ЧИТАТЬ-ПЕРВЫМ.md','оглавление для юриста'],
+ ['docs/legal/RIGHTS.md','разбор прав'],
+ ['docs/owner/START-HERE.md','оглавление для юриста'],
 ];
 for(const [file,what] of DOCUMENTS){
  const text=readFileSync(path.join(root,file),'utf8');

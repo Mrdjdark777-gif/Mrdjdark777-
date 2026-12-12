@@ -11,7 +11,7 @@
  * Lock — это то, что действительно приедет к другому человеку по npm ci.
  * tests/guards/licenses.mjs роняет прогон, если опись разошлась с lock.
  *
- * Колонка «поставка» отделяет то, что уходит на сервер и в приложение, от
+ * Колонка «shipped» отделяет то, что уходит на сервер и в приложение, от
  * инструментов разработки: к ним требования лицензий другие, потому что их
  * никому не передают.
  *
@@ -33,7 +33,7 @@ export function packagesFromLock(){
   const name=key.slice(key.lastIndexOf('node_modules/')+'node_modules/'.length);
   if(!meta.version)continue;
   found.set(name+'@'+meta.version,typeof meta.license==='string'?meta.license
-   :Array.isArray(meta.license)?meta.license.join(' OR '):'НЕ УКАЗАНА');
+   :Array.isArray(meta.license)?meta.license.join(' OR '):'UNSPECIFIED');
  }
  return found;
 }
@@ -60,8 +60,8 @@ export function inventory(){
 
 export function csv(rows){
  const cell=v=>/[",\n]/.test(String(v))?'"'+String(v).replaceAll('"','""')+'"':String(v);
- return ['пакет,версия,лицензия,поставка',
-  ...rows.map(r=>[r.name,r.version,r.license,r.shipped?'да':'нет'].map(cell).join(','))].join('\n')+'\n';
+ return ['package,version,license,shipped',
+  ...rows.map(r=>[r.name,r.version,r.license,r.shipped?'yes':'no'].map(cell).join(','))].join('\n')+'\n';
 }
 
 if(process.argv[1]&&process.argv[1].endsWith('license-inventory.mjs')){

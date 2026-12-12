@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       publish:
-        description: "Выложить APK на сайт: положить в public/app и обновить lib/app-release.ts коммитом в эту ветку"
+        description: "Publish the APK to the site: put it in public/app and update lib/app-release.ts with a commit to this branch"
         type: boolean
         default: false
   push:
