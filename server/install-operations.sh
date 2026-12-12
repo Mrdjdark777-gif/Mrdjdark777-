@@ -275,8 +275,28 @@ harden_keys(){
  chown root:truethrills "$key" && chmod 640 "$key" && echo 'Защита: ключ Firebase — 640, root:truethrills'
 }
 
+# 6. Настоящие адреса посетителей (TRUST_PROXY). Без них лимиты приложения
+#    общие на весь интернет: чужие неверные пароли закрывают вход владельцу.
+#    Включается, только если nginx сам ставит X-Real-IP (server/trust-proxy.mjs),
+#    и выключается, если перестал: иначе адрес подделает любой. Служба при
+#    обновлении в этот момент остановлена; при отдельном запуске скрипта —
+#    перезапускается, чтобы прочитать .env заново.
+harden_trust_proxy(){
+ command -v nginx >/dev/null || { harden_warn 'адреса посетителей: nginx не найден'; return 0; }
+ local dump out code=0
+ dump=$(nginx -T 2>/dev/null) || { harden_warn 'адреса посетителей: nginx -T не прочитал конфигурацию'; return 0; }
+ out=$(printf '%s\n' "$dump" | node server/trust-proxy.mjs /opt/truethrills/.env) || code=$?
+ case $code in
+  0) echo "Защита: $out"; systemctl try-restart truethrills ;;
+  10) echo "Защита: $out" ;;
+  12) echo "Защита: $out" >&2; systemctl try-restart truethrills ;;
+  *) harden_warn "$out" ;;
+ esac
+}
+
 harden_nginx || harden_warn 'nginx'
 harden_updates || harden_warn 'автообновления'
 harden_fail2ban || harden_warn 'fail2ban'
 harden_ssh || harden_warn 'SSH'
 harden_keys || harden_warn 'ключ Firebase'
+harden_trust_proxy || harden_warn 'адреса посетителей'

@@ -64,10 +64,26 @@ Added on 15 October:
 - **automatic Ubuntu security updates**;
 - **the Firebase key on the server** is 640, readable only by the service.
 
+Added on 12 December:
+
+- **real visitor addresses** (`TRUST_PROXY`, `server/trust-proxy.mjs`). The
+  live server had this setting off, so for the app the whole internet was one
+  visitor: ten wrong passwords from anyone locked the owner out of sign-in for
+  ten minutes, notification sign-up had no per-address limit, and the usage
+  counter shared one limit across all listeners. The update now reads the
+  nginx configuration (`nginx -T`) and turns the setting on only if every
+  place that passes requests to the app sets `X-Real-IP $remote_addr` and
+  nothing rewrites the address from a header (`real_ip_header`). If nginx
+  stops doing this, the setting is turned off again: otherwise a visitor could
+  send any address and bypass the sign-in limit. The app listens only on
+  127.0.0.1, so nginx is the only way in.
+
 `server/install-operations.sh` installs all of this during an ordinary update.
 Every step is checked (`nginx -t`, `sshd -t`) and rolled back on failure
 without breaking the site. As of 15 October it had only been run in a sandbox
-with stubs instead of nginx, sshd and apt.
+with stubs instead of nginx, sshd and apt. The visitor-address step is covered
+by `tests/unit/trust-proxy.mjs` and `tests/integration/trust-proxy-step.mjs`
+(real bash, stubs instead of nginx and systemctl).
 
 ## Keys
 
