@@ -10,7 +10,7 @@ import type {LegalPack} from './types';
  * Устройство на четырёх языках одинаковое — сторожит tests/guards/legal-docs.mjs.
  */
 export const ro: LegalPack = {
-  "updated": "2026-10-14",
+  "updated": "2026-12-12",
   "privacy": {
     "title": "Politica de confidențialitate",
     "intro": "Această politică explică ce date cu caracter personal sunt prelucrate atunci când folosiți site-ul {site} și aplicația True Thrills pentru Android și Windows (denumite în continuare „serviciul”), în ce scop, cât timp sunt păstrate și ce drepturi aveți. Documentul este întocmit conform Regulamentului general privind protecția datelor (GDPR) și legilor privind protecția datelor din țările în care funcționează serviciul.",
@@ -96,7 +96,7 @@ export const ro: LegalPack = {
           "Cheia ascultătorului transmisiunii — până la sfârșitul transmisiunii.",
           "Comentariile, reclamațiile și blocările din comunitate — până la treizeci de zile, apoi se șterg automat. Pseudonimul și hash-ul codului de autentificare — cât timp există profilul.",
           "Corespondența cu dumneavoastră — cât timp este necesară pentru a răspunde solicitării și nu mai mult de trei ani.",
-          "Copiile de rezervă criptate — se păstrează ultimele treizeci de copii, cele mai vechi se șterg automat."
+          "Copiile de rezervă — se fac pe server o dată pe zi, se păstrează ultimele cinci, cele mai vechi se șterg automat. Copiile pe care operatorul le mută de pe server la sine sunt criptate; operatorul le păstrează cât timp sunt necesare pentru restaurarea serviciului și le șterge singur pe cele învechite."
         ]
       },
       {

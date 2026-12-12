@@ -11,6 +11,7 @@
  */
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
+import {readFileSync} from 'node:fs';
 // Модули пользуются алиасом @/ и импортами без расширения — собираем их так
 // же, как это делает приложение, а не изображаем сборку руками.
 const {outputFiles}=await build({stdin:{contents:"export {LOCALES} from './lib/i18n';export * from './lib/legal';",resolveDir:process.cwd()},
@@ -70,3 +71,35 @@ for(const locale of LOCALES){
  assert.ok(legalPack(locale).privacy.sections.length>=15,`${locale}: в политике меньше пятнадцати разделов ст. 13 GDPR`);
 }
 console.log('PASS: политика и правила совпадают по устройству на всех четырёх языках; незаполненные подстановки остаются видимыми, а документ без ответственного и адреса не считается действующим');
+
+/**
+ * Обещание о резервных копиях сверяется с тем, что делает сервер.
+ *
+ * Политика обещала «последние тридцать зашифрованных копий», а сервер хранил
+ * пять, и на нём они не шифруются — разошлось, и никто не заметил, потому что
+ * текст и код живут в разных местах. Число копий берётся из
+ * server/backup-service.sh и должно быть названо словом в строке о копиях на
+ * каждом языке; старое «тридцать» там появиться не должно.
+ */
+{
+ const service=readFileSync('server/backup-service.sh','utf8');
+ const kept=service.match(/prune-backups\.mjs[^\n]*--keep\s+(\d+)/);
+ assert.ok(kept,'server/backup-service.sh больше не задаёт --keep для prune-backups.mjs — проверка смотрит не туда');
+ const keep=Number(kept[1]);
+ const words={
+  ru:{line:/Резервные копии — [^"]*/,n:['одна','две','три','четыре','пять','шесть','семь','восемь','девять','десять']},
+  uk:{line:/Резервні копії — [^"]*/,n:['одна','дві','три','чотири','п’ять','шість','сім','вісім','дев’ять','десять']},
+  ro:{line:/Copiile de rezervă — [^"]*/,n:['una','două','trei','patru','cinci','șase','șapte','opt','nouă','zece']},
+  it:{line:/Copie di backup — [^"]*/,n:['una','due','tre','quattro','cinque','sei','sette','otto','nove','dieci']},
+ };
+ assert.ok(keep>=1&&keep<=10,'сервер хранит '+keep+' копий — допиши слово для этого числа в проверку');
+ for(const [locale,{line,n}] of Object.entries(words)){
+  const source=readFileSync(`lib/legal/${locale}.ts`,'utf8');
+  const found=source.match(line);
+  assert.ok(found,`${locale}: в политике нет строки о резервных копиях`);
+  assert.ok(new RegExp(`(^|[^\\p{L}’])${n[keep-1]}([^\\p{L}’]|$)`,'u').test(found[0]),
+   `${locale}: политика не называет число копий, которое хранит сервер (${keep}, «${n[keep-1]}»): ${found[0]}`);
+  assert.doesNotMatch(found[0],/тридцат|тридцят|treizeci|trenta/i,`${locale}: в строке о копиях снова «тридцать»: ${found[0]}`);
+ }
+ console.log('PASS: политика на всех четырёх языках называет столько резервных копий, сколько хранит сервер ('+keep+')');
+}
