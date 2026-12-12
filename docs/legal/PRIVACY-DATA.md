@@ -75,7 +75,11 @@ manifest.
   server secret before it is written (`lib/rate-limit.ts`, function `key`).
   The address cannot be recovered from the database row, the row deletes
   itself when the window expires, and the address is read at all only when
-  `TRUST_PROXY=true`.
+  `TRUST_PROXY=true`. Until 12 December the live server had this off, so no
+  address was read and all visitors shared one counter. The update now turns
+  it on after checking that nginx supplies the address itself
+  (`server/trust-proxy.mjs`); this matches what the in-app policy already
+  says about a hashed IP address used for rate limiting.
 
   **This is about the database, not the whole server.** `server/vps-setup.sh`
   neither disables nor anonymises the nginx access log, which by default
