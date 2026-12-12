@@ -88,4 +88,49 @@ try {
  rmSync(dir, {recursive: true, force: true});
 }
 
-console.log('PASS: копия шифруется при выгрузке и открывается средствами, которые есть в Windows сами по себе; параметры обоих концов сходятся');
+/**
+ * Пароль доезжает до сервера тем же, каким его ввёл владелец.
+ *
+ * Так было: пароль шёл в ssh как есть. Windows PowerShell 5.1 перекодирует
+ * строку, которую передаёт родной программе, дописывает CRLF, а с кодировкой
+ * UTF-8 ещё и метку BOM впереди. Копия шифровалась паролем с лишними байтами,
+ * и владелец не мог открыть её своим — хотя вводил без ошибки.
+ *
+ * Сам PowerShell здесь не запустить, поэтому на вход серверной команды
+ * подаётся ровно то, что он выдаёт в каждом из трёх случаев, а команда берётся
+ * из tools/windows/TrueThrills-Server.ps1 как есть и выполняется настоящим sh.
+ * Вместо выгрузки рядом лежит подставной server/export-backup.sh, который
+ * печатает полученный пароль.
+ */
+{
+ const script = read('tools/windows/TrueThrills-Server.ps1');
+ const call = script.split('\n').find((l) => /\$Encoded\s*\|\s*&\s+ssh\b/.test(l));
+ assert.ok(call, 'выгрузка с паролем больше не передаёт его в ssh через $Encoded');
+ // Строка в одинарных кавычках PowerShell: '' внутри — это одна '.
+ const remote = call.match(/\$Server\s+'((?:[^']|'')*)'/)[1].replace(/''/g, "'");
+ const inner = remote.match(/sudo sh -c '([^']*)'$/);
+ assert.ok(inner, "команда на сервере больше не вида «sudo sh -c '…'»: " + remote);
+ assert.match(inner[1], /bash server\/export-backup\.sh/, 'команда на сервере больше не запускает server/export-backup.sh');
+
+ const stage = mkdtempSync(path.join(tmpdir(), 'tt-pass-'));
+ try {
+  execFileSync('mkdir', ['-p', path.join(stage, 'server')]);
+  writeFileSync(path.join(stage, 'server/export-backup.sh'), 'printf %s "$BACKUP_PASSPHRASE"\n');
+  const pass = 'Пароль копии — с пробелами, $(echo x) `id` \'кавычки\' "и" \\ обратной чертой';
+  const encoded = Buffer.from(pass, 'utf8').toString('base64');     // [Convert]::ToBase64String(UTF8.GetBytes)
+  const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
+  const arrivals = {
+   'Windows PowerShell 5.1 (ASCII, дописывает CRLF)': Buffer.from(encoded + '\r\n', 'ascii'),
+   'Windows PowerShell 5.1 с UTF-8 (метка BOM и CRLF)': Buffer.concat([BOM, Buffer.from(encoded + '\r\n')]),
+   'PowerShell 7 (без метки, LF)': Buffer.from(encoded + '\n'),
+  };
+  for (const [how, input] of Object.entries(arrivals)) {
+   const got = execFileSync('sh', ['-c', inner[1]], {cwd: stage, input}).toString('utf8');
+   assert.equal(got, pass, how + ': пароль доехал до сервера другим — копию нельзя будет открыть паролем владельца');
+  }
+ } finally {
+  rmSync(stage, {recursive: true, force: true});
+ }
+}
+
+console.log('PASS: копия шифруется при выгрузке и открывается средствами, которые есть в Windows сами по себе; параметры обоих концов сходятся; пароль доезжает до сервера байт в байт при любом поведении PowerShell');
