@@ -94,10 +94,7 @@ Set-ExecutionPolicy -Scope Process Bypass -Force; $f=$null; foreach($r in 'D:\',
 
 **Владельцу:**
 - Обновить сервер до последнего коммита (признак успеха — «Сборка совпадает с кодом: <коммит>») и посмотреть читалку со своим рассказом, эфир и фон.
-- На GitHub, в веб-интерфейсе — мне эти действия недоступны:
-  1. Settings → General → Default branch → `design/six-screens`;
-  2. Branches → переименовать `design/cinema-home` в `archive/cinema-home`;
-  3. удалить `truethrills-app`, `codex/review-player-live-2026-09-15` и `claude/read-link-content-h18psv` — все три целиком влиты.
+- ~~Порядок на GitHub~~ — сделано 12 декабря 2026: ветка по умолчанию — `design/six-screens`, влитые ветки и `design/cinema-home` удалены, ветки после слияния PR удаляются сами, бот по Blender — в отдельном репозитории `blender-helper-bot`.
 
 **Дальше по редизайну:** развёрнутый плеер с очередью (заход 2 пакета) — владелец к нему ещё не переходил.
 
