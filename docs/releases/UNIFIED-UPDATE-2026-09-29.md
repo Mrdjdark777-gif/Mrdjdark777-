@@ -1,38 +1,69 @@
-# Единое обновление True Thrills — 29 сентября 2026
+# True Thrills unified update — 29 September 2026
 
-## Проверенная исходная версия
-GitHub: Mrdjdark777-gif/Mrdjdark777-, ветка design/six-screens.
-База: d863ce0e288649bb3bfa22fc190726a0b5bb6348.
-Загруженный владельцем docs/owner/ИЗМЕНЕНО-СЕЙЧАС.md совпал с файлом этой версии байт в байт.
+> English version of the original Russian record. The original text: [`docs/releases/UNIFIED-UPDATE-2026-09-29.md` at commit 7a10ef6](https://github.com/Mrdjdark777-gif/Mrdjdark777-/blob/7a10ef6/docs/releases/UNIFIED-UPDATE-2026-09-29.md).
 
-Слияние выполнено по трём версиям: Reader Controls (6752928), текущая ветка Claude и подготовленные правки Reading/Player. Полные старые app/studio.tsx, словари и design-preview.mjs поверх новой ветки не копировались: в них сохранены изменения обеих сторон.
+## Verified starting version
 
-## Сохранено от Claude
-- Афиша главной 4:5; верх обложки не срезан; правило для низких телефонов сохранено.
-- Непрерывное переливание «Поддержать проект», две полосы, цикл 2,6 секунды.
-- Штамп сборки отсутствует на экране. Проверка установленного коммита остаётся через /api/health и штатный updater.
-- Новые проверки переливания, кольца эфира, отсутствия штампа, актуальный layout-lock и selectors-alive.
-- Обе ранее принятые правки читалки: тени/жесты и перемотка/безопасная шапка/название.
+GitHub `Mrdjdark777-gif/Mrdjdark777-`, branch `design/six-screens`, base
+d863ce0e288649bb3bfa22fc190726a0b5bb6348. The change log the owner uploaded
+matched the file of that version byte for byte.
 
-app/globals.css, components/studio/home-soft.css, tests/fixtures/layout-lock.json и tests/guards/selectors-alive.mjs совпадают с текущей версией Claude без изменений.
+The merge combined three versions: Reader Controls (6752928), the current
+Claude branch and the prepared Reading/Player changes. The full old
+`app/studio.tsx`, dictionaries and `design-preview.mjs` were not copied over the
+new branch: the changes of both sides were kept in them.
 
-## Добавлено из подготовленного пакета
-- Бирюзовый прогресс; режим чтения без панелей, прогресса и номера, с перерасчётом доступной высоты.
-- Анимированный контур и двойное биение сердца в плеере с reduced-motion.
-- Видимая кнопка обмена ссылкой на аудиопубликацию в плеере и каталоге.
-- Приватные счётчики открытий историй и запусков аудио в студии. Это не уникальные люди и не завершённое потребление; видео и действия автора исключены.
-Подробности реализации, хранения и ограничений: READER-PLAYER-USAGE-2026-09-29.md.
+## Kept from Claude
 
-## Проверки
-Повторно выполнены production build, ESLint изменённого кода, целевые проверки счётчиков, API-обработчика (с подменой auth/DB), обмена ссылками, языков, структуры правовых документов, селекторов и включения тестов в прогон. Пройдены браузерные проверки читалки и плеера на объединённых исходниках.
-Мутационные проверки из предыдущего пакета сохранены: обнаруживают повторный подсчёт, подсчёт автора, потерю share и возврат пустого отступа. Реализация этих функций при слиянии не менялась.
-Полный npm test и полный test:design на объединённой версии не запускались. Проверка сохранения правок Claude — сравнение исходников и сохранение его тестов, не новый полный визуальный прогон.
-На физическом Android, в Windows PowerShell и на рабочем сервере этот пакет здесь не запускался. Никакой гарантии отсутствия всех багов не даётся.
+- The home poster at 4:5; the top of the cover is not cropped; the rule for
+  short phones is kept.
+- The continuous shimmer of "Support the project", two bands, a 2.6-second
+  cycle.
+- No build stamp on screen. The installed commit is still checked through
+  `/api/health` and the standard updater.
+- New checks for the shimmer, the live ring, the absence of the stamp, the
+  current layout lock and `selectors-alive`.
+- Both previously accepted reader changes: shadows/gestures and
+  seeking/safe header/title.
 
-## Установка одним действием
-Архив содержит source/ — полные исходники единой версии; replacement/ — полные файлы для обновления; Apply-And-Update.ps1 — запуск всех действий с ПК владельца; manifest.json — контрольные суммы.
-Скрипт получает актуальную ветку, требует наличие базы d863ce0, проверяет файлы и сохранённые стили Claude, выполняет проверки, создаёт обычный коммит и отправляет его без force. Затем запускает штатное обновление сервера с ExpectedCommit. Так сервер получит и ещё не установленные изменения Claude, и новые доработки за один запуск.
-Не копировать source поверх рабочей папки вручную. При неизвестных изменениях скрипт остановится до перезаписи. SSH-ключ остаётся на ПК; серверные секреты в пакет не входят.
-Устанавливать вне эфира. Штатный updater делает резервную копию и временно останавливает службы. Ошибка после остановки не означает автоматический откат; сохранить вывод и использовать штатное восстановление.
-Успех подтверждается проверкой /api/health и строкой «Сборка совпадает с кодом». Номер коммита искать в интерфейсе не нужно — он намеренно удалён.
-Оболочки Android/Windows не менялись; новый APK/EXE для этого обновления не собирался и не требуется при штатной загрузке веб-приложения.
+## Added from the prepared package
+
+- A turquoise progress bar; a reading mode without panels, progress and page
+  number, with the available height recomputed.
+- An animated outline and a double heartbeat of the heart in the player, with
+  reduced-motion support.
+- A visible button to share a link to an audio publication in the player and
+  the catalogue.
+- Private counters of story opens and audio starts in the studio. They are not
+  unique people and not completed consumption; video and the author's own
+  actions are excluded. Details: `docs/audits/READER-PLAYER-USAGE-2026-09-29.md`.
+
+## Checks
+
+Re-run: production build, ESLint of the changed code, targeted checks of the
+counters, the API handler (with stubbed auth/DB), link sharing, languages, the
+structure of the legal documents, selectors and the inclusion of tests in the
+run. The reader and player browser checks passed on the merged sources.
+Mutation checks from the earlier package were kept: they catch double
+counting, counting the author, losing share, and the return of an empty margin.
+
+The full `npm test` and the full `test:design` were not run on the merged
+version. Checking that Claude's changes were kept meant comparing sources and
+keeping his tests, not a new full visual run. Nothing was run on a physical
+Android, Windows PowerShell or the production server. No guarantee of the
+absence of all bugs is given.
+
+## One-step installation (as delivered)
+
+The archive contained `source/` (the full sources), `replacement/` (full files
+for the update), `Apply-And-Update.ps1` (runs everything from the owner's PC)
+and `manifest.json` (checksums). The script fetched the current branch,
+required base d863ce0, checked the files and Claude's preserved styles, ran the
+checks, made an ordinary commit and pushed it without force, then ran the
+standard server update with `ExpectedCommit`.
+
+Install outside a live stream. The standard updater makes a backup and stops
+the services temporarily; an error after the stop does not mean an automatic
+rollback — keep the output and use the standard restore. Success is confirmed
+by `/api/health` and the line «Сборка совпадает с кодом» ("Build matches the
+code"). The Android/Windows shells did not change; no new APK/EXE was needed.

@@ -1,33 +1,96 @@
-# True Thrills: чтение, плеер и счётчики — 29.09.2026
+# True Thrills: reading, player and counters — 29 September 2026
 
-## Основа и область изменения
-Основа объединённой версии: d863ce0e288649bb3bfa22fc190726a0b5bb6348 из design/six-screens, включая слияние 0f886d8 и правки главной 2d16e98. Android и Windows native-код, схема базы и зависимости не менялись. Сохранены геометрия переворота, тени, темы, настройки, бегунок и полный заголовок.
+> English version of the original Russian record. The original text: [`docs/audits/READER-PLAYER-USAGE-2026-09-29.md` at commit 7a10ef6](https://github.com/Mrdjdark777-gif/Mrdjdark777-/blob/7a10ef6/docs/audits/READER-PLAYER-USAGE-2026-09-29.md).
 
-## Читалка
-Полоса однотонная бирюзовая #6FE7DE, толщиной 2px, без синего градиента. Видна только с управлением.
-Касание центра скрывает шапку, нижнее управление, полосу и номер. Текст использует освобождённую высоту. Повторное касание возвращает управление. Сохраняются небольшие отступы 24/20px или системные safe-area, если они больше. Пересчитывается количество страниц; позиция сохраняется приблизительно по доле рассказа, как при смене размера шрифта. Заголовок теперь измеряется через border-box ResizeObserver, включая изменение безопасного отступа.
-Существующий requestFullscreen сохранён. Скрытие системных часов/навигации зависит от поддержки полноэкранного режима оболочкой Android; на физическом устройстве этот пакет не проверен.
+## Base and scope
 
-## Плеер и распространение
-В развёрнутом плеере появилась отдельная кнопка «Поделиться». В каталоге аудио также доступно действие «Поделиться». Используется существующий системный механизм обмена и адрес /?mode=listen&post=<id>. Ссылка открывает конкретный опубликованный материал. Без приложения — сайт; настройка Android App Links не менялась. Возможность автоматического начала звука зависит от браузера, может потребоваться «Слушать».
-Сердечко поддержки использует тот же бегущий контур, что и главная, плюс спокойное двойное биение с паузой. SVG-градиенты имеют уникальные ID. Уменьшение движения отключает обе анимации. Если автор не настроил площадки поддержки, сердце по-прежнему не показывается.
+Base of the merged version: d863ce0e288649bb3bfa22fc190726a0b5bb6348 from
+`design/six-screens`, including merge 0f886d8 and the home changes 2d16e98. The
+Android and Windows native code, the database schema and dependencies did not
+change. The page-turn geometry, shadows, themes, settings, the scrubber and the
+full title were kept.
 
-## Счётчики в студии
-Открытия рассказа и запуски аудио показываются только автору рядом с соответствующей публикацией. Видео не считаются. Студия подхватывает значения существующим обновлением списка примерно раз в 15 секунд и при возвращении в окно.
-Это не уникальная аудитория, не завершённые чтения/прослушивания и не финансовая аналитика. Нажатие паузы/продолжения в том же сеансе не начисляет повтор. После полной перезагрузки появляется новый сеанс; цифра может вырасти снова. Исторические события не восстанавливаются: подсчёт начинается после установки.
-Клиент отправляет ID публикации и случайный код, созданный только в памяти. Сервер исключает автора, черновики, видео и несуществующие записи; транзакция атомарно отсеивает повтор и увеличивает сумму. Суммы — settings usage:<id>; хеши повтора — существующая rate_limits с временем действия 24 часа и удалением при следующей очистке. Сумма удаляется при удалении публикации. Сохраняется резервное копирование существующей базы.
-Без нового профилирования, стороннего аналитического сервиса, cookie или постоянного идентификатора устройства. Политика обновлена на четырёх языках описанием фактической обработки; это не заключение о юридическом соответствии.
-Существующий ограничитель запросов применяется к /api/usage (120 запросов за 10 минут на сетевую корзину). Он не блокирует воспроизведение. При сетевой ошибке подсчёт может быть пропущен; клиент повторяет попытку через 30 секунд, пока компонент активен. Без доверенного proxy используется общая корзина, поэтому на нагруженном сервере возможен недосчёт. Не предназначено для защиты от мотивированной накрутки.
+## Reader
 
-## Проверки и границы
-Пройдены production build, TypeScript, ESLint изменённых файлов; проверки локализаций, селекторов, структуры правовых документов, обмена ссылками, разбивки и теней.
-Браузерный прогон реального компонента читалки: touch/mouse/keyboard seeking, края, безопасная шапка, скрытие UI и освобождение высоты, 16 сравнений GPU-пикселей, no-WebGL и reduced-motion.
-Браузерный прогон плеера: отдельная кнопка share вызывает действие, два независимых SVG-градиента, биение и контур, reduced-motion, кнопки помещаются на 320px, событие запуска отправлено.
-Счётчики проверены на настоящем SQLite in-memory через node:sqlite; обработчик API — отдельно с mock auth/DB/rate-limit. Это не end-to-end проверка авторизации на рабочем сервере.
-Мутации обнаружены: повторное начисление, начисление автору, возвращённый верхний отступ 160px, сломанное действие share.
-Полный npm test и полный test:design не запускались; suite-complete проверяет включение тестов, а не их прохождение. Тест design-preview обновлён под намеренное скрытие полосы и номера.
-Windows PowerShell и физический Android здесь не запускались. Сервер из этой среды не обновлялся.
+The progress bar is solid turquoise #6FE7DE, 2 px, without the blue gradient,
+and visible only together with the controls.
 
-## Для Claude Code
-Использовать только объединённый пакет поверх d863ce0. Прежний отдельный Reading-Player-Update не применять к новой ветке. Полные файлы находятся в replacement. Не возвращать старый синий градиент и постоянный верхний отступ. Не выдавать счётчики за уникальных пользователей или дослушивания. Не заменять новые исходники принудительно: manifest проверяет конкретную базу и останавливает обновление при несовпадении.
-Следующая проверка владельца: fullscreen на телефоне с вырезом, реальная отправка ссылки другому слушателю, затем значения в студии через 15 секунд. Новый APK/EXE для веб-правок не требуется при штатной загрузке сайта оболочками.
+Tapping the centre hides the header, the bottom controls, the bar and the page
+number, and the text uses the freed height. Another tap brings the controls
+back. Small margins of 24/20 px remain, or the system safe areas if they are
+larger. The page count is recomputed; the position is kept approximately by the
+fraction of the story, as when the font size changes. The header is measured
+with a border-box ResizeObserver, including changes of the safe inset.
+
+The existing `requestFullscreen` was kept. Hiding the system clock/navigation
+depends on full-screen support in the Android shell; this package was not
+checked on a physical device.
+
+## Player and sharing
+
+The expanded player got a separate "Share" button; the audio catalogue has a
+"Share" action too. The existing system share mechanism and the address
+`/?mode=listen&post=<id>` are used. The link opens the specific published item;
+without the app it opens the site; Android App Links were not changed. Whether
+sound starts automatically depends on the browser; "Listen" may be needed.
+
+The support heart uses the same running outline as the home page plus a calm
+double beat with a pause. SVG gradients have unique ids. Reduced motion turns
+both animations off. If the author has not set up support platforms, the heart
+is still not shown.
+
+## Counters in the studio
+
+Story opens and audio starts are shown only to the author, next to the
+publication. Video is not counted. The studio picks up the values with the
+existing list refresh, roughly every 15 seconds and when the window regains
+focus.
+
+These are not unique audience, not completed reading or listening and not
+financial analytics. Pausing and resuming in the same session does not count
+again. After a full reload a new session appears and the number may grow again.
+Past events are not reconstructed: counting starts after installation.
+
+The client sends the publication id and a random code created only in memory.
+The server excludes the author, drafts, video and missing records; a
+transaction atomically filters repeats and increments the total. Totals live in
+`settings` as `usage:<id>`; repeat hashes in the existing `rate_limits` with a
+24-hour lifetime, removed at the next cleanup. The total is deleted with the
+publication. Existing database backups cover it.
+
+No new profiling, third-party analytics, cookies or persistent device
+identifiers. The policy was updated in four languages with a description of the
+actual processing; that is not a legal conclusion of compliance.
+
+The existing rate limiter applies to `/api/usage` (120 requests per 10 minutes
+per network bucket). It does not block playback. On a network error a count may
+be missed; the client retries after 30 seconds while the component is active.
+Without a trusted proxy a shared bucket is used, so a busy server may
+under-count. Not designed to resist motivated inflation.
+
+## Checks and limits
+
+Passed: production build, TypeScript, ESLint of the changed files; checks of
+localisations, selectors, the structure of the legal documents, link sharing,
+page breaking and shadows.
+
+A browser run of the real reader component: touch/mouse/keyboard seeking,
+edges, the safe header, hiding the UI and freeing the height, 16 GPU pixel
+comparisons, no-WebGL and reduced-motion. A browser run of the player: the
+share button calls the action, two independent SVG gradients, the beat and the
+outline, reduced-motion, buttons fit at 320 px, the start event is sent.
+
+The counters were checked on a real in-memory SQLite through `node:sqlite`; the
+API handler separately with mock auth/DB/rate-limit. That is not an end-to-end
+check of authorisation on the production server. Mutations caught: double
+counting, counting the author, the returned 160 px top margin, a broken share
+action. The full `npm test` and the full `test:design` were not run.
+
+## For Claude Code (at the time)
+
+Use only the merged package on top of d863ce0. Do not apply the earlier
+separate Reading-Player-Update to the new branch. Do not bring back the old
+blue gradient and the permanent top margin. Do not present the counters as
+unique users or completed listens. The owner's next check: full screen on a
+phone with a notch, actually sending a link to another listener, then the values
+in the studio after 15 seconds. Web-only changes need no new APK/EXE.

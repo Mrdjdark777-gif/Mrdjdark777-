@@ -1,0 +1,132 @@
+# Costs, limits and protection (15 October 2026)
+
+The owner: "I am not going to spend money on this app for now… there must be
+no costs at all, and if anything starts I must know at once." This file lists
+what can cost money, what the code puts in place and what has to be done by
+hand in Oracle and Telegram.
+
+## What can cost money
+
+| What | Cost | Why |
+|---|---|---|
+| Oracle Cloud server (Ampere, Always Free) | 0 | free tier |
+| Oracle outbound traffic | 0 up to 10 TB a month | paid beyond that, **but only if the account has been upgraded to Pay As You Go** |
+| Android notifications (Firebase Cloud Messaging) | 0 | FCM does not charge for messages |
+| GitHub, code and checks | 0 | public repository |
+| Telegram bot for alerts | 0 | |
+| Domain truethrills.com | once a year at the registrar | the only planned expense |
+
+The key point: **an Oracle account on the Free Tier cannot be charged at
+all** — paid resources simply cannot be created on it. A bill is possible only
+if the account has been upgraded. That is the real "hard limit", and only the
+owner can check it (below).
+
+In listeners: 10 TB is roughly 4 million minutes of 320 kbit/s audio a month,
+i.e. tens of thousands of hours. That is a lot for a channel; the danger is not
+listeners but a robot downloading episodes in a loop.
+
+## What the code does
+
+1. **Monthly traffic counter** — `server/traffic.mjs`, counted by the monitor
+   (`server/monitor.mjs`, every 5 minutes) from `/proc/net/dev`. The limit is
+   `TRAFFIC_MONTH_LIMIT_GB` in `.env`, **8000 GB** by default (80% of the free
+   10 TB, with a margin). At 50% and 80% an alert is sent, once each per month.
+2. **Emergency stop** — at the limit the monitor creates
+   `data/operations/traffic-stop`, and until the 1st of the month listeners get
+   no episode audio and no live stream (`lib/traffic-pause.ts`, response 503).
+   The author works as usual. The flag clears itself with the new month; to
+   raise the limit, change `TRAFFIC_MONTH_LIMIT_GB`.
+3. **Per-IP limits in nginx** — 30 requests a second with a burst of 200 and
+   60 simultaneous connections; the excess gets 429. A robot cannot download
+   episodes over a hundred connections. The nginx version is hidden from
+   responses.
+4. **Telegram alerts** — `server/notify.mjs`: site failure, low disk space,
+   certificate, backups, the live worker, traffic. "All good again" arrives as
+   one message once the trouble has passed.
+
+## Protection
+
+Already in place before: HTTPS; author sign-in by password with limited
+attempts; HttpOnly and SameSite sign-in cookie; request-origin checks; request
+size limits; upload content checks; the app runs as a separate user without
+administrator rights; the data directory is closed (700), `.env` is 640; copies
+are encrypted with a password before they leave the server.
+
+Added on 15 October:
+
+- **security headers** on every response (`next.config.ts`): the site cannot be
+  embedded in someone else's page, the browser does not guess file types,
+  HTTPS is pinned for a year (HSTS), camera and geolocation are disabled;
+- **SSH by key only**, root sign-in closed (applied only if the server already
+  has a key — otherwise the owner would be locked out);
+- **fail2ban** — an address that brute-forces SSH or hammers the site beyond
+  the limit is blocked for an hour;
+- **automatic Ubuntu security updates**;
+- **the Firebase key on the server** is 640, readable only by the service.
+
+`server/install-operations.sh` installs all of this during an ordinary update.
+Every step is checked (`nginx -t`, `sshd -t`) and rolled back on failure
+without breaking the site. As of 15 October it had only been run in a sandbox
+with stubs instead of nginx, sshd and apt.
+
+## Keys
+
+The repository is public. Checked on 15 October and again on 12 December:
+**neither the code nor the whole git history contains keys, passwords, the APK
+signing file or the Firebase key**. `.gitignore` was extended so that such
+files cannot get there by accident.
+
+Where each one must live:
+
+| Key | Where | Why |
+|---|---|---|
+| server `.env`, Firebase key | on the server only | the server does not work without them; closed by permissions, encrypted in exported copies |
+| SSH key (`D:\True Thrills\Private SSH - Key\…`) | on the owner's PC only, plus a copy on a USB stick | it is the way into the server |
+| APK signing key (`.jks`) and its passwords | on the owner's PC only, plus a copy on a USB stick | lose it and you cannot update the app; have it stolen and someone can release a fake under your name |
+
+What to do on the PC (once):
+
+1. Turn on **BitLocker** for drive D: (Windows Pro: Start → "Manage
+   BitLocker"). On Windows Home, the free **VeraCrypt**: create an encrypted
+   container and move the key folder into it.
+2. Passwords for the APK key, Oracle, GitHub and email — in a password manager
+   (for example the free Bitwarden), not in a text file.
+3. A copy of the keys on a USB stick kept at home, separately from the PC.
+4. Never send keys through messengers, email or clouds — neither to yourself
+   nor to others.
+
+## What the owner does by hand
+
+### 1. Check that the Oracle account is free
+
+Oracle Cloud → profile in the top right → **Tenancy**, or **Billing & Cost
+Management → Upgrade and Manage Payment**. If it offers "Upgrade your account",
+the account is on the Free Tier and cannot be charged. If it says "Pay As You
+Go", the account is paid: then step 2 is mandatory, and going back to free is
+only possible through Oracle support. Oracle renames menu items; if you cannot
+find it, send a screenshot.
+
+### 2. An email alert on any spending
+
+Oracle Cloud → **Billing & Cost Management → Budgets → Create Budget**: amount
+**1 USD** a month, alert rule **Actual spend** above **1%**, address — your
+email. If even a cent is ever spent, the email arrives the same day. Worth
+doing on a free account too.
+
+### 3. Server alerts in Telegram
+
+1. In Telegram open **@BotFather** → `/newbot` → choose a name → it sends a
+   token.
+2. Open your new bot and press **Start**.
+3. Update the server first (the new code must be there). Then on the PC in
+   PowerShell — the command goes straight through ssh; an old copy of the
+   programs on the PC does not get in the way:
+
+```powershell
+$k='D:\True Thrills\Private SSH - Key\ssh-key-2026-09-06.key'; $s=Read-Host -AsSecureString 'Bot token'; $t=[Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)); $t | ssh -i $k ubuntu@129.152.8.230 'cd /opt/truethrills && sudo node server/set-telegram.mjs'
+```
+
+In the current copy of the programs,
+`tools/windows/TrueThrills-Server.ps1 -Action Telegram` does the same.
+
+Paste the token — the server finds your chat itself and sends a test message.

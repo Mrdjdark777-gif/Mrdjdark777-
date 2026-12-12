@@ -2290,9 +2290,9 @@ try{
  // Одно число во всех трёх местах: памятка автору, подсказка в приложении и
  // вёрстка. Раньше памятка говорила 4:5, а приложение — 9:16.
  {const {readFile}=await import('node:fs/promises');
-  const doc=await readFile('docs/design/COVERS-RU.md','utf8'),ru=await readFile('lib/i18n/ru.ts','utf8');
+  const doc=await readFile('docs/design/COVERS.md','utf8'),ru=await readFile('lib/i18n/ru.ts','utf8');
   const hint=/'editor\.coverNote'|"editor\.coverNote"/.test(ru)?ru.split(/["']editor\.coverNote["']\s*:\s*/)[1].split('\n')[0]:'';
-  if(!/4:5/.test(doc)||!/1080\s*[×x]\s*1350/.test(doc))problems.push('памятка docs/design/COVERS-RU.md больше не называет 4:5 / 1080×1350');
+  if(!/4:5/.test(doc)||!/1080\s*[×x]\s*1350/.test(doc))problems.push('памятка docs/design/COVERS.md больше не называет 4:5 / 1080×1350');
   if(!/4:5/.test(hint))problems.push('подсказка в редакторе не называет 4:5: '+hint.slice(0,80));
   if(!/1080×1350/.test(hint))problems.push('подсказка в редакторе не называет 1080×1350');
   // Картинка круга покоя квадратная — это сказано и в памятке, и в студии.

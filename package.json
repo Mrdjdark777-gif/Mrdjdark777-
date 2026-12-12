@@ -1,6 +1,7 @@
 {
   "name": "true-thrills",
   "version": "0.9.3",
+  "description": "True Thrills: a self-hosted platform for audio stories, podcasts, video, written stories and live audio streams of one channel.",
   "private": true,
   "license": "UNLICENSED",
   "author": "True Thrills",
