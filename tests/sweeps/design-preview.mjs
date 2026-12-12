@@ -2595,6 +2595,30 @@ try{
    if(!heading.startsWith(expect))problems.push('политика на '+tag+' открылась заголовком «'+heading+'», ожидалось «'+expect+'…»');
    await ctx.close();}
   if(titles.size!==4)problems.push('заголовки политики на четырёх языках совпали: переводов меньше, чем языков');
+  // Английская политика (12 декабря, для Galaxy Store) открывается только по
+  // ?lang=en: язык телефона её не выбирает — интерфейса на английском нет, и
+  // слушатель с английским телефоном читает тот же русский текст, что и раньше.
+  // С английской страницы можно вернуться на любой из четырёх языков.
+  {const ctx=await browser.newContext({locale:'en-US',viewport:{width:390,height:844}});
+   const pe=await ctx.newPage();
+   await pe.goto(base+'/privacy');await pe.locator('.legal-page h1').waitFor();
+   const phoneTitle=(await pe.locator('.legal-page h1').innerText()).trim();
+   if(!phoneTitle.startsWith('Политика'))problems.push('английский телефон без ?lang=en получил «'+phoneTitle+'» — язык телефона не должен выбирать английскую политику');
+   if(!(await pe.locator('.legal-nav a[href="/privacy?lang=en"]').count()))problems.push('на политике нет ссылки на английскую версию');
+   await pe.goto(base+'/privacy?lang=en');await pe.locator('.legal-page h1').waitFor();
+   const enTitle=(await pe.locator('.legal-page h1').innerText()).trim();
+   if(enTitle!=='Privacy Policy')problems.push('по ?lang=en открылся заголовок «'+enTitle+'», ожидался «Privacy Policy»');
+   if(await pe.locator('main.legal-page[lang="en"]').count()!==1)problems.push('английская политика не помечена lang="en" — экранный диктор прочтёт её по-русски');
+   const enText=(await pe.locator('.legal-page').innerText()).replace(/Русский|Українська/g,'');
+   if(/[А-Яа-яЁё]{3,}/.test(enText))problems.push('в английской политике остался текст на кириллице: '+(enText.match(/[^\n]*[А-Яа-яЁё]{3,}[^\n]*/)||[''])[0].slice(0,120));
+   if(enText.includes('{contact}')||!enText.includes('legal@example.org'))problems.push('в английской политике не подставлен адрес для связи');
+   const back=await pe.evaluate(()=>[...document.querySelectorAll('.legal-nav a')].map(a=>a.getAttribute('href')).filter(h=>/^\/privacy\?lang=(ru|uk|ro|it)$/.test(h||'')));
+   if(back.length!==4)problems.push('с английской политики не четыре ссылки на языки сервиса: '+JSON.stringify(back));
+   if(!(await pe.title()).startsWith('Privacy Policy'))problems.push('заголовок вкладки английской политики не английский: '+(await pe.title()));
+   await pe.screenshot({path:'outputs/ui/legal-privacy-en.png',fullPage:true});
+   await pe.goto(base+'/privacy?lang=it');await pe.locator('.legal-page h1').waitFor();
+   if(!(await pe.locator('.legal-page h1').innerText()).trim().startsWith('Informativa'))problems.push('?lang=it не открыл итальянскую политику');
+   await ctx.close();}
   // robots.txt: сайт открыт, а вход в студию, профиль и API закрыты.
   {const r=await fetch(base+'/robots.txt');const body=await r.text();
    if(!r.ok)problems.push('robots.txt не отдаётся: '+r.status);

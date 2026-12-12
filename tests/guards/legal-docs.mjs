@@ -16,7 +16,7 @@ import {readFileSync} from 'node:fs';
 // же, как это делает приложение, а не изображаем сборку руками.
 const {outputFiles}=await build({stdin:{contents:"export {LOCALES} from './lib/i18n';export * from './lib/legal';",resolveDir:process.cwd()},
  bundle:true,write:false,format:'esm',platform:'node',alias:{'@':process.cwd()}});
-const {LOCALES,legalPack,partyReady,fill}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
+const {LOCALES,legalPack,partyReady,fill,englishPrivacy,privacyDoc,privacyLanguage}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
 
 const shape=doc=>({
  sections:doc.sections.length,
@@ -70,6 +70,33 @@ for(const locale of LOCALES){
   assert.ok(text.includes(must)||text.includes(must.replace('6(1)(','6 alin. (1) lit. (')),`${locale}: в политике нет обязательного «${must}»`);
  assert.ok(legalPack(locale).privacy.sections.length>=15,`${locale}: в политике меньше пятнадцати разделов ст. 13 GDPR`);
 }
+// Английская политика (12 декабря, для Galaxy Store) — перевод той же
+// политики, а не отдельный текст: те же разделы и пункты, те же подстановки,
+// та же дата, те же обязательные получатели и основания. Правил на английском
+// нет, и английский открывается только явно — по ?lang=en.
+{
+ const en=englishPrivacy.privacy,ruPrivacy=base.privacy;
+ assert.deepEqual(shape(en),shape(ruPrivacy),'en: политика расходится по устройству с русской');
+ assert.equal(marks(en),marks(ruPrivacy),'en: политика расходится по подстановкам');
+ assert.equal(englishPrivacy.updated,base.updated,'en: дата изменения разошлась с русской');
+ assert.deepEqual(en.sections.map(s=>s.heading.split('.')[0]),ruPrivacy.sections.map(s=>s.heading.split('.')[0]),'en: нумерация разделов разошлась с русской');
+ assert.ok(en.title.trim().length>3&&en.intro.trim().length>40,'en: нет заголовка или вступления');
+ for(const section of en.sections)for(const line of [...(section.paragraphs??[]),...(section.bullets??[])])
+  assert.ok(line.trim().length>10,`en: слишком короткая строка в «${section.heading}»: ${line}`);
+ const text=JSON.stringify(en);
+ for(const must of ['GDPR','6(1)(a)','6(1)(f)','Firebase','Oracle','youtube-nocookie','Data Privacy Framework','{controller}','{site}','{contact}'])
+  assert.ok(text.includes(must),`en: в политике нет обязательного «${must}»`);
+ assert.match(text,/thirty|30/i,'en: в политике не назван срок хранения комментариев');
+ assert.doesNotMatch(text,/[А-Яа-яЁё]/,'en: в английской политике осталась кириллица');
+ // Выбор языка: явный ?lang= сильнее телефона, неизвестный — не в счёт.
+ assert.equal(privacyLanguage('en','ru'),'en','по ?lang=en должна открываться английская политика — эту ссылку даём Galaxy Store');
+ assert.equal(privacyLanguage(['en','ru'],'it'),'en','повторённый ?lang= — берётся первый');
+ assert.equal(privacyLanguage('it','ru'),'it','с английской страницы можно вернуться на любой из четырёх языков');
+ assert.equal(privacyLanguage(undefined,'uk'),'uk','без ?lang= — язык телефона, как раньше');
+ assert.equal(privacyLanguage('de','ro'),'ro','неизвестный язык не ломает страницу');
+ assert.equal(privacyDoc('en').doc,en,'по английскому языку показывается не английская политика');
+ assert.equal(privacyDoc('ru').doc,ruPrivacy,'по русскому языку показывается не русская политика');
+}
 console.log('PASS: политика и правила совпадают по устройству на всех четырёх языках; незаполненные подстановки остаются видимыми, а документ без ответственного и адреса не считается действующим');
 
 /**
@@ -91,6 +118,7 @@ console.log('PASS: политика и правила совпадают по у
   uk:{line:/Резервні копії — [^"]*/,n:['одна','дві','три','чотири','п’ять','шість','сім','вісім','дев’ять','десять']},
   ro:{line:/Copiile de rezervă — [^"]*/,n:['una','două','trei','patru','cinci','șase','șapte','opt','nouă','zece']},
   it:{line:/Copie di backup — [^"]*/,n:['una','due','tre','quattro','cinque','sei','sette','otto','nove','dieci']},
+  en:{line:/Backups — [^"]*/,n:['one','two','three','four','five','six','seven','eight','nine','ten']},
  };
  assert.ok(keep>=1&&keep<=10,'сервер хранит '+keep+' копий — допиши слово для этого числа в проверку');
  for(const [locale,{line,n}] of Object.entries(words)){
@@ -99,7 +127,7 @@ console.log('PASS: политика и правила совпадают по у
   assert.ok(found,`${locale}: в политике нет строки о резервных копиях`);
   assert.ok(new RegExp(`(^|[^\\p{L}’])${n[keep-1]}([^\\p{L}’]|$)`,'u').test(found[0]),
    `${locale}: политика не называет число копий, которое хранит сервер (${keep}, «${n[keep-1]}»): ${found[0]}`);
-  assert.doesNotMatch(found[0],/тридцат|тридцят|treizeci|trenta/i,`${locale}: в строке о копиях снова «тридцать»: ${found[0]}`);
+  assert.doesNotMatch(found[0],/тридцат|тридцят|treizeci|trenta|thirty/i,`${locale}: в строке о копиях снова «тридцать»: ${found[0]}`);
  }
- console.log('PASS: политика на всех четырёх языках называет столько резервных копий, сколько хранит сервер ('+keep+')');
+ console.log('PASS: политика на всех языках (и английская) называет столько резервных копий, сколько хранит сервер ('+keep+')');
 }

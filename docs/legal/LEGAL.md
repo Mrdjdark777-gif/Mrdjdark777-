@@ -13,7 +13,7 @@ what the owner has to fill in, and what switching on the community means.
 
 | What | Where |
 |---|---|
-| Privacy policy | `/privacy`, four languages |
+| Privacy policy | `/privacy`, four languages by the phone language; English only at `/privacy?lang=en` (`lib/legal/en.ts`, for Galaxy Store) |
 | Rules and terms | `/rules`, four languages |
 | Document text | `lib/legal/{ru,uk,ro,it}.ts` |
 | Links for listeners | site footer and the settings screen in the app |
