@@ -158,8 +158,11 @@ package) — the owner has not started it.
 - a right column on wide screens: live, "continue", fresh videos.
 
 **Known minor issues:**
-- an old linter warning in `tests/sweeps/check-all-phones.mjs` — an unused
-  variable `id`;
+- npm reports deprecated packages on install: `eslint` 9 is no longer
+  supported (upgrading to ESLint 10 needs `eslint-config-next` support),
+  `@esbuild-kit/*` comes with `drizzle-kit` (development only),
+  `prebuild-install` with `better-sqlite3`. None is a security alert; they need
+  a planned upgrade with a network-enabled session;
 - `browser-integration.mjs` in a sandbox without Google Chrome fails at the
   live step: no AAC. Not a code bug; it passes in CI.
 - three moderate Dependabot alerts remain in development tools only (two
