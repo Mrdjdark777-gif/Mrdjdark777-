@@ -161,7 +161,14 @@ try{
  finally{peaksWorker?.kill('SIGTERM');peaksWorker=undefined;}
 
  // Тот же браузер, что у browser-integration: в CI установлен Chrome, локально можно указать исполняемый файл.
- browser=await chromium.launch({channel:process.env.TT_BROWSER_EXECUTABLE?undefined:(process.env.TT_BROWSER_CHANNEL||'chrome'),executablePath:process.env.TT_BROWSER_EXECUTABLE,headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required']});
+ // Программный WebGL (SwiftShader) разрешён явно. На машине CI нет
+ // видеокарты, а Chrome убрал самостоятельный переход на программный WebGL:
+ // с Chrome 159 (декабрь 2026) холст изгиба в читалке и круги студии не
+ // получали контекста, и прогон падал на «data-on=no» и «кругов 0 из 11»,
+ // хотя на экране с видеокартой всё рисовалось. Только разрешение, без
+ // --use-angle=swiftshader: тот флаг уводит в программную отрисовку всю
+ // страницу, и на слабой машине CI студия не успевала загрузиться за 30 с.
+ browser=await chromium.launch({channel:process.env.TT_BROWSER_EXECUTABLE?undefined:(process.env.TT_BROWSER_CHANNEL||'chrome'),executablePath:process.env.TT_BROWSER_EXECUTABLE,headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required','--enable-unsafe-swiftshader']});
  const shot=async(page,name)=>page.screenshot({path:'outputs/ui/design-'+name+'.png',fullPage:false});
  const settle=async(page)=>{await page.waitForFunction(()=>!document.querySelector('.splash'));await page.waitForTimeout(250);};
  // Страница у слушателя больше не прокручивается сама: прокручивается
