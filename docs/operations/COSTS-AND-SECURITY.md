@@ -78,6 +78,35 @@ Added on 12 December:
   send any address and bypass the sign-in limit. The app listens only on
   127.0.0.1, so nginx is the only way in.
 
+Added on 13 December, after a security audit from an attacker's point of view
+(read-only review of the code at `30ec906`; the live server was not attacked):
+
+| # | Hole | Fix | Where |
+|---|---|---|---|
+| 1 | Anyone could take all 50 live seats with a script and keep them; real listeners saw "the live is full" | at most `LIVE_SEATS_PER_ADDRESS` (4) seats and 20 joins per 10 minutes from one address | `app/api/live/route.ts`, migration `0012` |
+| 4 | The server update ran the install scripts of all 653 npm packages as root | `npm ci --ignore-scripts`, scripts only for `better-sqlite3` and `esbuild`; a new dependency with an install script stops the checks | `server/install-deps.sh`, `tests/guards/install-scripts.mjs` |
+| 5 | Downloading 8 TB on purpose switched audio off for everyone until the 1st | at most `TRAFFIC_ADDRESS_DAY_GB` (30 GB) of audio per address per day, counting what was actually sent | `lib/rate-limit.ts` |
+| 6 | A thousand made-up phone tokens filled the notification device limit | a new FCM token is checked with Google (`validate_only`) before it is saved | `lib/push.ts` |
+| 7 | Password guessing and a sign-in with a stolen password went unnoticed | a Telegram message on every studio sign-in and on 20+ failed passwords in an hour | `lib/auth-events.ts`, `server/auth-alerts.mjs` |
+| 8 | The Windows studio opened any website inside its own window (a fake sign-in page would look like the app) | other sites open in the normal browser; studio 0.9.4 | `desktop/client.cpp` |
+| 9 | The content security policy allowed scripts from anywhere | `script-src 'self' 'unsafe-inline'`, no `eval`; `worker-src 'self' blob:`; `form-action 'self'` | `next.config.ts` |
+| 10 | Failed live recordings were downloadable by link; the open counter could be inflated | failed recordings are owner-only; at most 3 counted opens per post per address per day | `app/api/live-stream/route.ts`, `app/api/usage/route.ts` |
+| 2 | The APK signing key sat in repository-wide GitHub secrets, readable by a build from any branch | the Android build runs in the `android-release` environment; the owner moves the secrets there (below) | `.github/workflows/android-build.yml`, `tests/guards/release-secrets.mjs` |
+
+Not closed by code, and why:
+
+- **`next build` still runs as root.** Install scripts are closed (item 4), but
+  build-time code of dependencies still runs with root rights. Building as a
+  separate user needs a different ownership model for `node_modules` and
+  `.next` (the code is root-owned on purpose, see `server/install-operations.sh`)
+  and a test on a real server. Next step.
+- **Web push subscriptions** (browsers, not the Android app) cannot be checked
+  without showing the listener a notification; they stay limited to 10 per
+  address per hour.
+- **The GitHub account and the owner's PC** are the keys to everything: whoever
+  holds them can put code on the server and sign the app. Only the owner can
+  close this — steps 4 and 5 below.
+
 `server/install-operations.sh` installs all of this during an ordinary update.
 Every step is checked (`nginx -t`, `sshd -t`) and rolled back on failure
 without breaking the site. As of 15 October it had only been run in a sandbox
@@ -146,3 +175,44 @@ In the current copy of the programs,
 `tools/windows/TrueThrills-Server.ps1 -Action Telegram` does the same.
 
 Paste the token — the server finds your chat itself and sends a test message.
+
+### 4. GitHub: the account and the signing key (audit, 13 December)
+
+Whoever controls the GitHub account controls the server (the next update runs
+whatever is on `design/six-screens`) and, through the build secrets, the APK
+signing key.
+
+1. **Sign-in:** GitHub → Settings → Password and authentication → add a
+   **passkey** (or an authenticator app). Remove SMS as a second factor if it
+   is there. Save the recovery codes in the password manager.
+2. **What else has access:** Settings → Applications (OAuth and GitHub Apps),
+   Developer settings → Personal access tokens, SSH and GPG keys, and in the
+   repository Settings → Deploy keys. Remove everything you do not recognise.
+3. **Signing key in a protected environment:** repository → Settings →
+   Environments → **New environment** `android-release` → Deployment branches
+   and tags → **Selected branches** → add `design/six-screens`. Then in that
+   environment → **Add environment secret** three times, with the same names and
+   values as now: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+   `GOOGLE_SERVICES_JSON_BASE64`. Run **Build Android APK** once by hand to make
+   sure it still signs. Only after that delete the three from Settings →
+   Secrets and variables → Actions (repository secrets). Until they are
+   deleted there, a build from any branch can still read them.
+4. **Main branch:** Settings → Rules → Rulesets → New branch ruleset for
+   `design/six-screens`: **Restrict deletions** and **Block force pushes**.
+
+### 5. The PC: the SSH key and the passwords (audit, 13 December)
+
+The update never asks for the SSH key's password, so the key has none: any
+program that reads `D:\True Thrills\Private SSH - Key` gets the server.
+
+1. Give the key a password, in PowerShell:
+   `ssh-keygen -p -f "D:\True Thrills\Private SSH - Key\ssh-key-2026-09-06.key"`.
+   The update and backup windows will then ask for it; to type it once per
+   Windows session, turn on the **OpenSSH Authentication Agent** service
+   (Services → set to Automatic → Start) and run
+   `ssh-add "D:\True Thrills\Private SSH - Key\ssh-key-2026-09-06.key"`.
+2. Move the studio password, the backup password and the other passwords from
+   documents into a password manager (Bitwarden or KeePassXC), then delete the
+   documents and empty the Recycle Bin.
+3. BitLocker or VeraCrypt for drive D: (see Keys above) — then a stolen or
+   lost PC does not give out the key.

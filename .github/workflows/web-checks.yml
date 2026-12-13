@@ -33,7 +33,10 @@ jobs:
           java-version: "21"
       # Часть проверок гоняет настоящие ffmpeg/ffprobe.
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
-      - run: npm ci --include=dev
+      # Так же, как на сервере: без установочных скриптов чужих пакетов,
+      # кроме названных в server/install-deps.sh. Иначе сервер был бы первым
+      # местом, где проверяется сборка без них.
+      - run: bash server/install-deps.sh
       - name: Check server script syntax
         run: bash -n server/update-safe.sh server/install-operations.sh server/backup-service.sh server/export-backup.sh
       - name: Check PowerShell syntax

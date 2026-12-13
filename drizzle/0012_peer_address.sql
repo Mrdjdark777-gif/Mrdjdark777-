@@ -1,0 +1,1 @@
+ALTER TABLE `peers` ADD `address_key` text;

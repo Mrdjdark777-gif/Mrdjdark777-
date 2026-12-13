@@ -27,6 +27,17 @@ assert.equal(sendDesktopCommand('about',broken),false,'ошибка моста �
 // стороны моста молча ничего не делают, и заметить это можно только на ПК.
 const client=await readFile('desktop/client.cpp','utf8');
 for(const message of sent)assert.ok(client.includes('L"'+message+'"'),'окно не разбирает '+message);
+// Окно студии показывает только сам сайт (аудит 13 декабря, п. 8): чужой
+// адрес уходит в браузер, а не открывается внутри окна, где поддельная
+// страница входа выглядела бы частью приложения.
+{
+ const nav=client.slice(client.indexOf('class Navigation:'),client.indexOf('};',client.indexOf('class Navigation:')));
+ assert.ok(nav.length>0,'в окне студии нет обработчика переходов');
+ assert.match(nav,/if\(!trusted\(uri\)\)\{args->put_Cancel\(TRUE\);external\(uri\);\}/,'переход на чужой сайт должен отменяться в окне и открываться в браузере');
+ assert.ok(nav.indexOf('!trusted(uri)')<nav.indexOf('confirmLeave()'),'чужой адрес не должен спрашивать «прервать запись?» — окно с записью никуда не уходит');
+ const trustedFn=client.match(/static bool trusted\(const wchar_t\* uri\)\{[^\n]*\}/)?.[0]??'';
+ assert.match(trustedFn,/uri\[n\]==0\|\|uri\[n\]=='\/'\|\|uri\[n\]=='\?'\|\|uri\[n\]=='#'/,'свой сайт — только точное совпадение адреса: truethrills.com.evil.example не должен сойти за свой');
+}
 
 // Версия установщика живёт в client.rc и больше нигде. Зашитая строка уже
 // отставала на две версии: ресурсы объявляли 0.9.2, а человек ставил файл с

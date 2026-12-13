@@ -16,6 +16,12 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Ключ подписи и настройки Firebase лежат в окружении android-release, а
+    # не в секретах всего репозитория (аудит 13 декабря, п. 2). У окружения
+    # разрешена только ветка design/six-screens: сборка из любой другой ветки
+    # — в том числе из ветки с подменённым файлом сборки — секретов не
+    # получит. Как перенести секреты — docs/operations/COSTS-AND-SECURITY.md.
+    environment: android-release
     # Запись нужна только шагу «выложить на сайт» (коммит APK в ветку).
     permissions:
       contents: write

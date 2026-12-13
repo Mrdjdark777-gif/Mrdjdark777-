@@ -1,6 +1,6 @@
 import {getDb} from '@/db';
 import {BODY_SMALL,failure,originCheck,readJson,result} from '@/lib/server';
-import {deviceLimit,newDeviceToken,pushKeys,renderNotice,sendFcmNotice,sendNotice,siteOrigin,tokenHash,validateFcmToken,validateSubscription} from '@/lib/push';
+import {deviceLimit,newDeviceToken,pushKeys,renderNotice,sendFcmNotice,sendNotice,siteOrigin,tokenHash,validateFcmToken,validateSubscription,verifyFcmToken} from '@/lib/push';
 import {consumeSubscribeAttempt} from '@/lib/rate-limit';
 import {DEFAULT_LOCALE,isLocale,localeFromHeader} from '@/lib/i18n';
 export const runtime='nodejs';
@@ -28,6 +28,9 @@ export async function POST(req:Request){try{
   const locale=isLocale(d.locale)?d.locale:localeFromHeader(req.headers.get('accept-language'));
   const prior=db().prepare('SELECT manage_hash FROM push_subscriptions WHERE id=?').get(id) as {manage_hash:string}|undefined;
   if(prior&&prior.manage_hash!==device(req))return result({error:'#err.subscriptionOther'},403);
+  // Новый токен телефона — только настоящий, выданный Google (аудит 13 декабря):
+  // выдуманными токенами раньше занимали весь предел устройств.
+  if(kind==='fcm'&&!prior&&await verifyFcmToken(JSON.parse(subJson).token)==='invalid')throw new Error('#err.badToken');
   const token=prior?null:newDeviceToken(),manageHash=prior?.manage_hash??tokenHash(token!);
   const saved=db().transaction(()=>{
    if(kind==='fcm'&&typeof d.previousId==='string'&&d.previousId&&d.previousId!==id){

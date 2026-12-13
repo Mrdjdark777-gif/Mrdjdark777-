@@ -4,6 +4,7 @@ import { posts } from '@/db/schema';
 import { AUDIO_MAX_BYTES } from '@/lib/audio-limits';
 import { probeAudio } from '@/lib/media-check';
 import { trafficPaused } from '@/lib/traffic-pause';
+import { meterTraffic, trafficWait } from '@/lib/rate-limit';
 import { bucket, failure, owner, requireOwner, result, userId } from '@/lib/server';
 const MAX=AUDIO_MAX_BYTES;
 export async function POST(req: Request){try{
@@ -29,6 +30,11 @@ export async function GET(req: Request){try{
   // Диапазон за пределами файла — 416 с настоящим размером, чтобы плеер
   // пересчитал перемотку, а не ждал байтов, которых нет.
   if(obj.unsatisfiable){h.set('Content-Range',`bytes */${obj.size}`);return new Response(null,{status:416,headers:h});}
-  const range=obj.range;if(range&&'offset' in range&&'length' in range){const start=range.offset??0,length=range.length??obj.size;h.set('Content-Range',`bytes ${start}-${start+length-1}/${obj.size}`);h.set('Content-Length',String(length));return new Response(obj.body,{status:206,headers:h});}
-  h.set('Content-Length',String(obj.size));return new Response(obj.body,{headers:h});
+  // Суточный предел на адрес (аудит 13 декабря): исчерпан — не отдаём; нет —
+  // отдаём через счётчик того, что действительно ушло. Автор без предела.
+  const author=await owner(req),waitTraffic=author?0:trafficWait(req);
+  if(waitTraffic){await obj.body.cancel().catch(()=>{});return new Response('#err.trafficAddress',{status:429,headers:{'Retry-After':String(waitTraffic),'Cache-Control':'no-store'}});}
+  const body=author?obj.body:meterTraffic(req,obj.body);
+  const range=obj.range;if(range&&'offset' in range&&'length' in range){const start=range.offset??0,length=range.length??obj.size;h.set('Content-Range',`bytes ${start}-${start+length-1}/${obj.size}`);h.set('Content-Length',String(length));return new Response(body,{status:206,headers:h});}
+  h.set('Content-Length',String(obj.size));return new Response(body,{headers:h});
 }catch(e){return failure(e);}}

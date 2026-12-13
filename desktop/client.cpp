@@ -54,8 +54,17 @@ class WebMessage:public Callback<ICoreWebView2WebMessageReceivedEventHandler>{
   CoTaskMemFree(source);CoTaskMemFree(text);return S_OK;
  }
 };
+// Окно студии показывает только сам сайт (аудит 13 декабря, п. 8). Чужая
+// страница внутри окна выглядела бы как часть приложения — в том числе
+// поддельная страница входа, куда автор ввёл бы пароль. Поэтому любой другой
+// адрес открывается в обычном браузере, а окно остаётся на месте, и идущая
+// запись или эфир не прерываются.
 class Navigation:public Callback<ICoreWebView2NavigationStartingEventHandler>{
- HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*,ICoreWebView2NavigationStartingEventArgs* args) override{LPWSTR uri=nullptr;args->get_Uri(&uri);if(!https(uri)||!confirmLeave())args->put_Cancel(TRUE);else activity(false);CoTaskMemFree(uri);return S_OK;}
+ HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*,ICoreWebView2NavigationStartingEventArgs* args) override{LPWSTR uri=nullptr;args->get_Uri(&uri);
+  if(!https(uri))args->put_Cancel(TRUE);
+  else if(!trusted(uri)){args->put_Cancel(TRUE);external(uri);}
+  else if(!confirmLeave())args->put_Cancel(TRUE);else activity(false);
+  CoTaskMemFree(uri);return S_OK;}
 };
 class NavigationDone:public Callback<ICoreWebView2NavigationCompletedEventHandler>{
  HRESULT STDMETHODCALLTYPE Invoke(ICoreWebView2*,ICoreWebView2NavigationCompletedEventArgs* args) override{BOOL ok=FALSE;args->get_IsSuccess(&ok);if(!ok){loadingText=L"Не удалось открыть приложение. Проверь интернет и выбери «Обновить» в меню.";InvalidateRect(windowHandle,nullptr,TRUE);}return S_OK;}

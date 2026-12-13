@@ -115,8 +115,16 @@ assert.match(readFileSync(path.join(folder, 'TrueThrills-Obnovit.ps1'), 'utf8'),
  */
 {
  const update = readFileSync(path.join(root, 'server/update-safe.sh'), 'utf8');
- const line = update.split('\n').find((l) => l.trim().startsWith('npm ci'));
- assert.ok(line, 'в обновлении больше нет установки зависимостей');
+ // С 13 декабря зависимости ставит server/install-deps.sh (без чужих
+ // установочных скриптов); обновление вызывает его, а фильтр живёт там.
+ assert.match(update, /^bash server\/install-deps\.sh$/m, 'в обновлении больше нет установки зависимостей');
+ const deps = readFileSync(path.join(root, 'server/install-deps.sh'), 'utf8');
+ const line = deps.split('\n').find((l) => l.trim().startsWith('npm ci'));
+ assert.ok(line, 'в server/install-deps.sh больше нет установки зависимостей');
+ const rebuild = deps.split('\n').find((l) => l.trim().startsWith('npm rebuild')) ?? '';
+ assert.ok(!/\|/.test(rebuild) && !/--silent|--quiet|--loglevel|2>/.test(rebuild),
+  'сборка нужных пакетов идёт через канал или с заглушенным выводом — её сбой станет незаметным: ' + rebuild.trim());
+ assert.match(deps, /^set -euo pipefail$/m, 'server/install-deps.sh без set -euo pipefail: сбой установки не остановит обновление');
  const filters = line.match(/grep -v '([^']*)'/g) || [];
  assert.equal(filters.length, 1, 'у установки зависимостей не один фильтр вывода, а ' + filters.length);
  assert.match(line, /grep -v '\^npm warn deprecated '/,

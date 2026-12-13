@@ -54,7 +54,7 @@ changes the interface everywhere without a new app build. Native builds are
 needed only when the player, notifications or the bridge change.
 
 Current versions: web 0.9.3, Android 0.9.4 (versionCode 24, targetSdk 36),
-Windows studio 0.9.3. Node.js `>=22.13.0 <23`.
+Windows studio 0.9.4. Node.js `>=22.13.0 <23`.
 
 A complete description for a newcomer: [docs/owner/PROJECT-BRIEF.md](docs/owner/PROJECT-BRIEF.md).
 

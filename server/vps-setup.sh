@@ -80,7 +80,9 @@ set +a
 
 echo "== 5/7: сборка =="
 cd "$APP_DIR"
-npm ci --include=dev
+# Без установочных скриптов чужих пакетов, кроме названных поимённо
+# (server/install-deps.sh, аудит 13 декабря).
+bash server/install-deps.sh
 npm run db:migrate
 npm run build
 

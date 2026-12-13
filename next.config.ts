@@ -38,10 +38,32 @@ function buildStamp(): string {
  * - HSTS — браузер ходит только по HTTPS год вперёд. По HTTP браузеры этот
  *   заголовок игнорируют, так что первичной настройке по IP он не мешает.
  */
+/**
+ * Политика содержимого (аудит 13 декабря, п. 9). Раньше она закрывала только
+ * встраивание, плагины и подмену базового адреса, а скрипты разрешала
+ * отовсюду. Теперь — запасной рубеж на случай будущей ошибки с внедрением:
+ * - script-src 'self' 'unsafe-inline' — скрипты только с самого сайта. Чужой
+ *   скрипт, подсунутый в страницу (<script src="https://злой.сайт/…">), не
+ *   загрузится, а eval и new Function запрещены. Встроенные скрипты остаются
+ *   разрешены: их вставляет сам Next, и без них сайт не работает;
+ * - worker-src 'self' blob: — фоновые обработчики: подготовка звука в студии
+ *   и hls.js для эфира (он запускает свой обработчик из blob:);
+ * - form-action 'self' — формы не отправляются на чужие адреса.
+ * Режиму разработки (next dev) нужен eval — только там он и разрешён.
+ */
+const CSP = [
+  "frame-ancestors 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === "production" ? "" : " 'unsafe-eval'"),
+  "worker-src 'self' blob:",
+].join("; ");
+
 const SECURITY_HEADERS = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "SAMEORIGIN" },
-  { key: "Content-Security-Policy", value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'" },
+  { key: "Content-Security-Policy", value: CSP },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)" },
   { key: "Strict-Transport-Security", value: "max-age=31536000" },
