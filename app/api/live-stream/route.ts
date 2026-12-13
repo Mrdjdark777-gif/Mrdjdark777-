@@ -54,6 +54,10 @@ export async function GET(req:Request){try{
  const file=q.get('file');
  if(!file)return result({id,title:recording.title,state:recording.state,ready:!!recording.playlist,postId:recording.postId,
   ...(privileged?{bytes:recording.bytes,received:recording.nextSequence,error:recording.error,listeners:(await db.select().from(peers).where(and(eq(peers.broadcastId,id),gt(peers.heartbeat,Date.now()-90000))).all()).length}:{})});
+ // Сорвавшаяся запись — не публикация: автор решает, повторить сборку или
+ // удалить её. Слушателю по прямой ссылке её звук не отдаётся (аудит 13
+ // декабря); состояние он видит, чтобы плеер понял, что эфир закончился.
+ if(!privileged&&recording.state==='failed')return result({error:'#err.notFound'},404);
  // Месячный предел трафика достигнут — слушателям эфир и записи до 1-го числа не отдаём.
  if(!privileged&&trafficPaused())return result({error:'#err.trafficPaused'},503,{'Retry-After':'3600'});
  if(file==='index.m3u8'){

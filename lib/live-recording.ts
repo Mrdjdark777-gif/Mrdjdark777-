@@ -31,6 +31,20 @@ export function liveListenerLimit(){
  if(!Number.isInteger(value)||value<1)throw new Error('LIVE_LISTENER_LIMIT должен быть целым числом больше нуля.');
  return value;
 }
+/**
+ * Сколько мест в эфире может занять одно подключение (13 декабря, аудит).
+ * Раньше любой скрипт занимал все места за секунду и продлевал их, и
+ * настоящие слушатели видели «эфир заполнен». Несколько мест на адрес нужны
+ * честно: семья в одной сети или несколько абонентов одного оператора за общим
+ * адресом. Без доверенного прокси адреса не видно, и этот предел не действует.
+ */
+export function liveSeatsPerAddress(){
+ const raw=process.env.LIVE_SEATS_PER_ADDRESS;
+ if(raw===undefined)return 4;
+ const value=Number(raw);
+ if(!Number.isInteger(value)||value<1)throw new Error('LIVE_SEATS_PER_ADDRESS должен быть целым числом больше нуля.');
+ return value;
+}
 export async function recordingAvailable(){
  try {const h=JSON.parse(await readFile(path.join(/*turbopackIgnore: true*/ liveRoot(),'worker.json'),'utf8'));return Date.now()-h.at<20000;}catch{return false;}
 }

@@ -85,6 +85,13 @@
       "when": 1791128851388,
       "tag": "0011_audio_category",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1797150000000,
+      "tag": "0012_peer_address",
+      "breakpoints": true
     }
   ]
 }

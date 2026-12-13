@@ -560,6 +560,8 @@ export const ro: Record<keyof typeof ru, string> = {
   "err.liveBusy": "Altă emisiune este deja în desfășurare. Încheie-o mai întâi.",
   "err.liveGone": "Emisiunea s-a încheiat deja",
   "err.liveFull": "Emisiune plină, încercați puțin mai târziu",
+  "err.liveAddressFull": "De pe această conexiune emisiunea este deja ascultată pe mai multe dispozitive. Închideți-o pe unul dintre ele",
+  "err.liveJoinLimited": "Prea multe încercări de conectare la emisiune. Așteptați câteva minute",
   "err.badOffer": "Conectare incorectă",
   "err.badAnswer": "Răspuns incorect",
   "err.sessionGone": "Sesiunea nu a fost găsită",

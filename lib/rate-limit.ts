@@ -56,3 +56,21 @@ export function consumeSubscribeAttempt(req: Request) {
 export function consumePublicAttempt(req:Request,bucket:string,max:number,windowMs:number){
  return consume(key(bucket,clientIp(req)??'direct'),max,windowMs);
 }
+
+/**
+ * Ключ адреса для учёта мест и трафика: HMAC адреса, а не сам адрес — в базе
+ * адрес не хранится. Без доверенного прокси адреса нет, и ключа тоже.
+ */
+export function addressKey(req: Request, bucket: string) {
+  const ip = clientIp(req);
+  return ip === null ? null : key(bucket, ip);
+}
+/**
+ * Входы в эфир с одного адреса. Слушатель входит раз и потом изредка
+ * переподключается — при смене сети или после паузы. Десятки входов за
+ * минуты — это скрипт, который занимает места (аудит 13 декабря).
+ */
+export function consumeLiveJoin(req: Request) {
+  const ip = clientIp(req);
+  return ip === null ? 0 : consume(key('live-join', ip), 20, 600000);
+}

@@ -22,6 +22,9 @@ export const broadcasts = sqliteTable('broadcasts', {
 export const peers = sqliteTable('peers', {
   id: text('id').primaryKey(), broadcastId: text('broadcast_id').notNull(), tokenHash: text('token_hash').notNull(),
   offer: text('offer').notNull(), answer: text('answer'), heartbeat: integer('heartbeat').notNull(),
+  // Ключ адреса слушателя (HMAC, не сам адрес): сколько мест занято с одного
+  // подключения. Пусто, когда доверенного прокси нет и адреса не видно.
+  addressKey: text('address_key'),
 });
 
 export const pushSubscriptions=sqliteTable('push_subscriptions',{id:text('id').primaryKey(),manageHash:text('manage_hash').notNull(),subscription:text('subscription').notNull(),kind:text('kind').notNull().default('webpush'),locale:text('locale').notNull().default('ru'),preferences:integer('preferences').notNull().default(7),createdAt:integer('created_at').notNull(),testedAt:integer('tested_at').notNull().default(0)});

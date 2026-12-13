@@ -42,6 +42,7 @@ await build({
       export * as audio from '${root}/app/api/audio/route.ts';
       export * as cover from '${root}/app/api/cover/route.ts';
       export * as live from '${root}/app/api/live/route.ts';
+      export * as liveStream from '${root}/app/api/live-stream/route.ts';
       export * as login from '${root}/app/api/auth/route.ts';
       export * as auth from '${root}/lib/auth.ts';
       export * as notifications from '${root}/app/api/notifications/route.ts';
@@ -62,9 +63,9 @@ await build({
   packages: 'external',
   tsconfig: path.join(root, 'tsconfig.json'),
 });
-const { uiClient, video: videoLib, library, audio, cover, live, auth, login, ice, notifications, push, liveRecording, storage, thumbs, dicts, getDb } = await import(pathToFileURL(outfile).href);
+const { uiClient, video: videoLib, library, audio, cover, live, liveStream, auth, login, ice, notifications, push, liveRecording, storage, thumbs, dicts, getDb } = await import(pathToFileURL(outfile).href);
 const liveLimit = liveRecording.liveListenerLimit;
-const routes = { library, audio, cover, live, notifications, login, ice };
+const routes = { library, audio, cover, live, 'live-stream': liveStream, notifications, login, ice };
 // Обложки здесь — настоящие картинки 8×8 своего цвета на каждую метку: сервер
 // теперь проверяет содержимое загрузки, и «xyz» под видом PNG не примет.
 const sharpLib = (await import('sharp')).default;
@@ -649,6 +650,65 @@ try {
   for(const bad of ['0','-2','нет']){process.env.LIVE_LISTENER_LIMIT=bad;assert.throws(()=>liveLimit(),/LIVE_LISTENER_LIMIT/,bad);}
   delete process.env.LIVE_LISTENER_LIMIT;
   for(const locale of ['ru','it','uk','ro'])assert.ok(!/\d/.test(dicts.translate(locale,'err.liveFull')),'строка «эфир заполнен» не должна называть число: настройка его меняет');
+
+  // Места по адресу (аудит 13 декабря). Раньше любой скрипт занимал все места
+  // и продлевал их, а настоящие слушатели видели «эфир заполнен».
+  process.env.TRUST_PROXY='true';process.env.LIVE_LISTENER_LIMIT='50';process.env.LIVE_SEATS_PER_ADDRESS='2';
+  const seatFrom=(ip)=>request('live',{action:'join',id:liveRes.data.id,offer:JSON.stringify({type:'offer',sdp:'test'})},false,{'x-real-ip':ip});
+  const firstSeat=await seatFrom('203.0.113.7');
+  assert.equal(firstSeat.status,200,'первое место с адреса');
+  assert.equal((await seatFrom('203.0.113.7')).status,200,'второе место с адреса');
+  const greedy=await seatFrom('203.0.113.7');
+  assert.equal(greedy.status,400,'третье место с того же адреса должно быть отказом');
+  assert.equal(greedy.data.error,'#err.liveAddressFull','третье место с того же адреса — отказ: иначе один скрипт занимает весь эфир');
+  assert.equal((await seatFrom('198.51.100.4')).status,200,'с другого адреса входят, пока места есть');
+  assert.ok(getDb().$client.prepare('SELECT address_key FROM peers WHERE id=?').get(firstSeat.data.id).address_key,'место должно помнить ключ адреса');
+  assert.ok(!getDb().$client.prepare("SELECT 1 FROM peers WHERE address_key LIKE '%203.0.113.7%'").get(),'в базе не должно быть самого адреса — только его ключ');
+  // Вышел — место освободилось.
+  await request('live',{action:'leave',peer:firstSeat.data.id,token:firstSeat.data.token},false,{'x-real-ip':'203.0.113.7'});
+  assert.equal((await seatFrom('203.0.113.7')).status,200,'после выхода место с адреса снова свободно');
+  // Брошенное место (без продления дольше 90 секунд) не считается.
+  getDb().$client.prepare("UPDATE peers SET heartbeat=? WHERE address_key=(SELECT address_key FROM peers WHERE id=?)").run(Date.now()-120000,firstSeat.data.id);
+  assert.equal((await seatFrom('203.0.113.7')).status,200,'места, которые никто не продлевает, не держат адрес');
+  // Частые входы с одного адреса: двадцать за десять минут, потом пауза.
+  process.env.LIVE_SEATS_PER_ADDRESS='100';
+  for(let i=0;i<20;i++)assert.equal((await seatFrom('192.0.2.50')).status,200,'вход '+(i+1)+' из 20 разрешён');
+  const flood=await seatFrom('192.0.2.50');
+  assert.equal(flood.status,429,'двадцать первый вход за десять минут — 429');
+  assert.equal(flood.data.error,'#err.liveJoinLimited');
+  assert.ok(Number(flood.headers.get('retry-after'))>0,'отказ должен сказать, сколько ждать');
+  // Без доверенного прокси адреса не видно: пределов по адресу нет, как раньше.
+  process.env.TRUST_PROXY='false';process.env.LIVE_SEATS_PER_ADDRESS='1';
+  assert.equal((await seatFrom('192.0.2.50')).status,200,'без TRUST_PROXY заголовку адреса не верим — и не режем по нему');
+  assert.equal((await seatFrom('192.0.2.50')).status,200,'без TRUST_PROXY заголовку адреса не верим — и не режем по нему');
+  for(const bad of ['0','-1','два']){process.env.LIVE_SEATS_PER_ADDRESS=bad;assert.throws(()=>liveRecording.liveSeatsPerAddress(),/LIVE_SEATS_PER_ADDRESS/,bad);}
+  delete process.env.LIVE_SEATS_PER_ADDRESS;delete process.env.LIVE_LISTENER_LIMIT;delete process.env.TRUST_PROXY;
+  for(const locale of ['ru','it','uk','ro'])for(const k of ['err.liveAddressFull','err.liveJoinLimited'])assert.notEqual(dicts.translate(locale,k),k,locale+': нет перевода '+k);
+
+  // Сорвавшаяся запись эфира — не публикация (аудит 13 декабря): её звук
+  // отдаётся только автору, а слушатель видит лишь состояние «сорвалась».
+  {
+   const {mkdirSync,writeFileSync}=await import('node:fs');
+   const previousLiveDir=process.env.LIVE_DIR;process.env.LIVE_DIR=path.join(dir,'live-failed');
+   const failedId=crypto.randomUUID(),generation='g-'+crypto.randomUUID();
+   mkdirSync(path.join(process.env.LIVE_DIR,failedId,generation),{recursive:true});
+   writeFileSync(path.join(process.env.LIVE_DIR,failedId,generation,'index.m3u8'),'#EXTM3U\n#EXT-X-TARGETDURATION:2\nseg-000000.ts\n');
+   writeFileSync(path.join(process.env.LIVE_DIR,failedId,generation,'seg-000000.ts'),Buffer.alloc(188,0x47));
+   const at=Date.now();
+   getDb().$client.prepare("INSERT INTO live_recordings(id,owner_id,title,state,next_sequence,bytes,created_at,updated_at,playlist) VALUES(?,?,?,?,?,?,?,?,?)")
+    .run(failedId,'owner','Сорвавшийся эфир','failed',3,1000,at,at,generation+'/index.m3u8');
+   const stream=(signedIn,file)=>request('live-stream',undefined,signedIn,{},'?id='+failedId+(file?'&file='+encodeURIComponent(file):''));
+   const info=await stream(false);
+   assert.equal(info.status,200,'состояние сорвавшейся записи слушателю видно — плеер должен понять, что эфир закончился');
+   assert.equal(info.data.state,'failed');
+   assert.equal((await stream(false,'index.m3u8')).status,404,'плейлист сорвавшейся записи слушателю не отдаётся');
+   assert.equal((await stream(false,generation+'/seg-000000.ts')).status,404,'звук сорвавшейся записи слушателю не отдаётся');
+   const ownerPlaylist=await dispatch('live-stream',{method:'GET',headers:{cookie:ownerCookie},search:'?id='+failedId+'&file=index.m3u8'});
+   assert.equal(ownerPlaylist.status,200,'автор свою сорвавшуюся запись слушать может');
+   assert.match(await ownerPlaylist.text(),/seg-000000\.ts/);
+   getDb().$client.prepare('DELETE FROM live_recordings WHERE id=?').run(failedId);
+   if(previousLiveDir===undefined)delete process.env.LIVE_DIR;else process.env.LIVE_DIR=previousLiveDir;
+  }
 
   await request('live', { action: 'stop', id: liveRes.data.id });
   assert.equal((await request('library')).data.live, null);

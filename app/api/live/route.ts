@@ -1,4 +1,5 @@
-import {liveListenerLimit,requireRecordingCapacity} from '@/lib/live-recording';
+import {liveListenerLimit,liveSeatsPerAddress,requireRecordingCapacity} from '@/lib/live-recording';
+import {addressKey,consumeLiveJoin} from '@/lib/rate-limit';
 import {enqueueNotice,siteOrigin} from '@/lib/push';
 import { and, desc, eq, gt, lt ,isNotNull} from 'drizzle-orm';
 import { getDb } from '@/db';
@@ -54,15 +55,22 @@ export async function POST(req: Request){try{
     // успевали посчитать свободные места до того, как первый из них его
     // занял. Предел этот бережёт сервер, а не выручку, и прямую раздачу HLS
     // он не ограничивает — см. lib/live-recording.ts.
-    const limit=liveListenerLimit();
+    //
+    // Места считаются ещё и по адресу (13 декабря, аудит): иначе один скрипт
+    // занимал все места и продлевал их, а слушатели видели «эфир заполнен».
+    const wait=consumeLiveJoin(req);
+    if(wait)return result({error:'#err.liveJoinLimited'},429,{'Retry-After':String(wait)});
+    const limit=liveListenerLimit(),perAddress=liveSeatsPerAddress(),address=addressKey(req,'live-seat');
     const taken=db.transaction(tx=>{
-     const active=tx.select({id:peers.id}).from(peers)
+     const active=tx.select({id:peers.id,addressKey:peers.addressKey}).from(peers)
       .where(and(eq(peers.broadcastId,live.id),gt(peers.heartbeat,now-90000))).all();
-     if(active.length>=limit)return false;
-     tx.insert(peers).values({id,broadcastId:live.id,tokenHash,offer,heartbeat:now}).run();
-     return true;
+     if(active.length>=limit)return 'full';
+     if(address&&active.filter(p=>p.addressKey===address).length>=perAddress)return 'address';
+     tx.insert(peers).values({id,broadcastId:live.id,tokenHash,offer,heartbeat:now,addressKey:address}).run();
+     return 'ok';
     });
-    if(!taken)throw new Error('#err.liveFull');
+    if(taken==='full')throw new Error('#err.liveFull');
+    if(taken==='address')throw new Error('#err.liveAddressFull');
     return result({id,token});
   }
   const p=await db.select().from(peers).where(eq(peers.id,String(d.peer))).get();if(!p||p.tokenHash!==await hash(String(d.token??'')))return result({error:'#err.sessionGone'},404);

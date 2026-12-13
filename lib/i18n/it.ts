@@ -612,6 +612,8 @@ export const it: Record<keyof typeof ru, string> = {
   'err.liveBusy': 'C’è già un’altra diretta in corso. Prima terminala.',
   'err.liveGone': 'La diretta è già terminata',
   'err.liveFull': 'Diretta al completo, riprova tra poco',
+  'err.liveAddressFull': 'Da questa connessione la diretta è già in ascolto su più dispositivi. Chiudila su uno di essi',
+  'err.liveJoinLimited': 'Troppi tentativi di collegarsi alla diretta. Attendi qualche minuto',
   'err.badOffer': 'Collegamento non valido',
   'err.badAnswer': 'Risposta non valida',
   'err.sessionGone': 'Sessione non trovata',
