@@ -22,7 +22,7 @@ const upload=await fetch(base+'/api/audio',{method:'POST',headers:{cookie,'conte
 const podcast=await post({kind:'podcast',audioCategory:'podcast',title:'Проверка подкаста',audioKey:key,duration:8,published:true});
 browser=await chromium.launch({channel:process.env.TT_BROWSER_EXECUTABLE?undefined:(process.env.TT_BROWSER_CHANNEL||'chrome'),executablePath:process.env.TT_BROWSER_EXECUTABLE,headless:true,args:['--no-sandbox','--autoplay-policy=no-user-gesture-required','--use-fake-device-for-media-stream','--use-fake-ui-for-media-stream']});
 try{
- const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.log('Browser:',m.text());});
+ const page=await browser.newPage({viewport:{width:390,height:844}});const errors=[],blocked=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')console.log('Browser:',m.text());if(/Content Security Policy/i.test(m.text()))blocked.push(m.text());});
  await page.goto(base+'/?mode=listen&view=podcasts&post='+podcast.id);await page.locator('.podcast-player').waitFor();
  await page.waitForFunction(()=>{const a=document.querySelector('.podcast-player audio');return a&&a.currentTime>1&&a.duration===8;});
  const times=await page.locator('.podcast-times').innerText();assert.match(times,/00:08|0:08/);
@@ -130,6 +130,12 @@ try{
  await page.addInitScript(()=>{const bridge={onmessage:null,postMessage(text){const r=JSON.parse(text);window.__commands=(window.__commands||[]).concat(r.method);setTimeout(()=>bridge.onmessage?.({data:JSON.stringify({id:r.id,data:{id:r.args.id||window.__id,active:true,playing:true,loading:false,position:2000,duration:8000,rate:1,sleepUntil:0}})}),0);if(r.args.id)window.__id=r.args.id;}};window.TrueThrillsNative=bridge;});
  await page.goto(base+'/?mode=listen&view=podcasts&post='+podcast.id);await page.locator('.podcast-player').waitFor();await page.waitForFunction(()=>window.__commands?.includes('player.load'));assert.equal(await page.locator('.podcast-player audio').count(),0);
  await page.locator('.podcast-toggle').click();await page.waitForFunction(()=>window.__commands?.includes('player.pause'));
+ // Политика содержимого (аудит 13 декабря) не должна ничего блокировать в
+ // самом приложении: плеер, читалка, эфир и запись работают с ней так же.
+ assert.deepEqual(blocked,[],'политика содержимого заблокировала часть приложения: '+blocked.join(' | '));
+ const csp=(await page.request.get(base+'/')).headers()['content-security-policy']??'';
+ assert.match(csp,/script-src 'self' 'unsafe-inline'(;|$)/,'на сайте должна стоять политика скриптов без eval: '+csp);
+ assert.match(csp,/worker-src 'self' blob:/,'фоновые обработчики разрешены только с сайта и из blob: '+csp);
  assert.deepEqual(errors,[]);console.log('PASS: 390px layout, audio duration/progress/rate, reading restore, donation visibility/home/live, real MediaRecorder to FFmpeg HLS browser playback and published archive, native transport without duplicate audio');
 }finally{await browser.close();}
 }finally{if(worker){worker.kill('SIGTERM');await new Promise(resolve=>{if(worker.exitCode!==null)resolve();else worker.once('exit',resolve);});}server.kill('SIGTERM');await new Promise(resolve=>{if(server.exitCode!==null)resolve();else server.once('exit',resolve);});await rm(dir,{recursive:true,force:true});}
