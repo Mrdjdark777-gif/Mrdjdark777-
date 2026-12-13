@@ -10,6 +10,7 @@ import {unlinkIfUnused} from '@/lib/media-unlink';
 import {liveId,liveRoot} from '@/lib/live-recording';
 import {LIVE_BUSY_STATES} from '@/lib/live-states.mjs';
 import {trafficPaused} from '@/lib/traffic-pause';
+import {consumeTraffic} from '@/lib/rate-limit';
 export const runtime='nodejs';
 export async function GET(req:Request){try{
  const q=new URL(req.url).searchParams,id=q.get('id')||'',db=getDb();
@@ -72,6 +73,9 @@ export async function GET(req:Request){try{
  }
  if(!/^g-[a-f0-9-]{36}\/seg-\d{6}\.ts$/.test(file))return result({error:'#err.notFound'},404);
  const bytes=await readFile(path.join(/*turbopackIgnore: true*/ liveRoot(),id,file));
+ // Суточный предел на адрес (аудит 13 декабря) — как у звука выпусков.
+ const waitTraffic=privileged?0:consumeTraffic(req,bytes.length);
+ if(waitTraffic)return result({error:'#err.trafficAddress'},429,{'Retry-After':String(waitTraffic)});
  return new Response(bytes,{headers:{'Content-Type':'video/mp2t','Cache-Control':'private, max-age=30','X-Content-Type-Options':'nosniff'}});
 }catch{return result({error:'#err.notFound'},404);}}
 export async function POST(req:Request){try{

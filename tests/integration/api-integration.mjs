@@ -43,6 +43,7 @@ await build({
       export * as cover from '${root}/app/api/cover/route.ts';
       export * as live from '${root}/app/api/live/route.ts';
       export * as liveStream from '${root}/app/api/live-stream/route.ts';
+      export * as rateLimit from '${root}/lib/rate-limit.ts';
       export * as login from '${root}/app/api/auth/route.ts';
       export * as auth from '${root}/lib/auth.ts';
       export * as notifications from '${root}/app/api/notifications/route.ts';
@@ -63,7 +64,7 @@ await build({
   packages: 'external',
   tsconfig: path.join(root, 'tsconfig.json'),
 });
-const { uiClient, video: videoLib, library, audio, cover, live, liveStream, auth, login, ice, notifications, push, liveRecording, storage, thumbs, dicts, getDb } = await import(pathToFileURL(outfile).href);
+const { uiClient, video: videoLib, library, audio, cover, live, liveStream, rateLimit, auth, login, ice, notifications, push, liveRecording, storage, thumbs, dicts, getDb } = await import(pathToFileURL(outfile).href);
 const liveLimit = liveRecording.liveListenerLimit;
 const routes = { library, audio, cover, live, 'live-stream': liveStream, notifications, login, ice };
 // Обложки здесь — настоящие картинки 8×8 своего цвета на каждую метку: сервер
@@ -335,6 +336,45 @@ try {
     if (bad === 'bytes=4-2') { assert.equal(r.status, 416, bad); continue; }
     assert.equal(r.status, 200, 'Непонятный Range не должен ломать выдачу: ' + bad);
     assert.equal(await r.text(), 'abcdef');
+  }
+
+  // Суточный предел звука на адрес (аудит 13 декабря, п. 5): иначе несколько
+  // серверов выкачивали месячный предел, и звук выключался у всех до 1-го
+  // числа. Здесь предел — 10 байт, файл — 6.
+  {
+   process.env.TRUST_PROXY='true';process.env.TRAFFIC_ADDRESS_DAY_GB='0.00000001';
+   const fromAddress=(ip,headers={})=>dispatch('audio',{search:'?id='+p.data.id,headers:{'x-real-ip':ip,...headers}});
+   r=await fromAddress('203.0.113.20');assert.equal(r.status,200);assert.equal(await r.text(),'abcdef','первый файл отдаётся целиком');
+   r=await fromAddress('203.0.113.20',{Range:'bytes=0-1'});assert.equal(r.status,206,'8 байт из 10 — ещё можно');assert.equal(await r.text(),'ab');
+   r=await fromAddress('203.0.113.20');assert.equal(r.status,200,'предел ещё не исчерпан — файл отдаётся');await r.text();
+   r=await fromAddress('203.0.113.20');
+   assert.equal(r.status,429,'предел адреса исчерпан — звук больше не отдаётся');
+   assert.equal(await r.text(),'#err.trafficAddress');
+   assert.ok(Number(r.headers.get('retry-after'))>0,'отказ должен сказать, сколько ждать');
+   r=await fromAddress('198.51.100.20');assert.equal(r.status,200,'другой адрес не страдает из-за соседа');await r.text();
+   r=await dispatch('audio',{search:'?id='+p.data.id,headers:{'x-real-ip':'203.0.113.20',cookie:ownerCookie}});
+   assert.equal(r.status,200,'автор слушает без предела');await r.text();
+   process.env.TRUST_PROXY='false';
+   r=await fromAddress('203.0.113.20');assert.equal(r.status,200,'без доверенного прокси адреса не видно — предела нет');await r.text();
+   // Учитывается отданное, а не запрошенное: брошенный запрос «до конца файла»
+   // (так плеер перематывает) считает только прочитанное.
+   process.env.TRUST_PROXY='true';process.env.TRAFFIC_ADDRESS_DAY_GB='0.0000025';
+   const MB=1024*1024,chunks=(n,size)=>new ReadableStream({start(c){for(let i=0;i<n;i++)c.enqueue(new Uint8Array(size));c.close();}});
+   const reqA=new Request(ORIGIN,{headers:{'x-real-ip':'192.0.2.77'}});
+   const partial=rateLimit.meterTraffic(reqA,chunks(10,1000)).getReader();
+   await partial.read();await partial.read();await partial.cancel();
+   assert.equal(rateLimit.trafficWait(reqA),0,'после двух прочитанных кусков из десяти предел 2500 байт не должен быть исчерпан: считается отданное, а не весь файл');
+   assert.ok(rateLimit.consumeTraffic(reqA,1000)>0,'2000 отданных + 1000 > 2500 — кусок не влезает');
+   // Превысил предел посреди файла — отдача обрывается.
+   process.env.TRAFFIC_ADDRESS_DAY_GB=String(5*MB/1e9);
+   const reqB=new Request(ORIGIN,{headers:{'x-real-ip':'192.0.2.78'}});
+   const long=rateLimit.meterTraffic(reqB,chunks(10,MB)).getReader();let got=0,cut=null;
+   try{for(;;){const part=await long.read();if(part.done)break;got+=part.value.byteLength;}}catch(e){cut=e;}
+   assert.equal(cut?.message,'#err.trafficAddress','превысил предел посреди файла — отдача должна оборваться');
+   assert.ok(got<10*MB,'оборвано раньше конца файла');
+   for(const bad of ['0','-1','много']){process.env.TRAFFIC_ADDRESS_DAY_GB=bad;assert.throws(()=>rateLimit.trafficPerAddressLimit(),/TRAFFIC_ADDRESS_DAY_GB/,bad);}
+   delete process.env.TRAFFIC_ADDRESS_DAY_GB;delete process.env.TRUST_PROXY;
+   for(const locale of ['ru','it','uk','ro'])assert.notEqual(dicts.translate(locale,'err.trafficAddress'),'err.trafficAddress',locale+': нет перевода err.trafficAddress');
   }
 
   // Звук слушатель получает ровно тот, что загрузил автор, — байт в байт, без

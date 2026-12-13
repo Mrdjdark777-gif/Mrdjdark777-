@@ -555,6 +555,7 @@ export const ro: Record<keyof typeof ru, string> = {
   "err.badStorageKey": "Cheie de stocare nepermisă",
   "err.notFound": "Nu a fost găsit",
   "err.trafficPaused": "Serverul a epuizat traficul gratuit al acestei luni. Sunetul va fi din nou disponibil de la data de 1.",
+  "err.trafficAddress": "De pe această conexiune s-a descărcat prea mult sunet în ultimele 24 de ore. Veți putea asculta din nou peste câteva ore.",
   "err.pinDraft": "Poate fi fixat doar ce este publicat.",
   "err.liveTitle": "Scrie titlul emisiunii",
   "err.liveBusy": "Altă emisiune este deja în desfășurare. Încheie-o mai întâi.",
