@@ -56,7 +56,7 @@ restriction, not a lack of effort, and it must not be worked around.
 Practical consequence: **an interface change does not need a new app build.**
 The APK is rebuilt only when native code changes (player, notifications, the
 bridge). Current versions: site 0.9.3 (`package.json`), Android 0.9.4
-(versionCode 24), Windows studio 0.9.3 (`desktop/client.rc`). The numbers
+(versionCode 24), Windows studio 0.9.4 (`desktop/client.rc`). The numbers
 differ on purpose: a version means "this code", not "this day".
 
 ---

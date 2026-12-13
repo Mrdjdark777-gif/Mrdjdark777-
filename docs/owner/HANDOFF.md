@@ -39,7 +39,7 @@ True Thrills is his own channel of stories, audio, video and live streams.
   truethrills.com.
 - Android listener app: a WebView + Media3 shell, currently 0.9.4
   (versionCode 24).
-- Windows author studio: a WebView2 shell, 0.9.3.
+- Windows author studio: a WebView2 shell, 0.9.4.
 - Site version in `package.json`: 0.9.3. Node `>=22.13.0 <23`.
 - The full description: `docs/owner/PROJECT-BRIEF.md`.
 
