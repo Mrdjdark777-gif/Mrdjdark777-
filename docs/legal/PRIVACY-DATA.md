@@ -136,6 +136,10 @@ data erases these marks completely.
 - **Google (Firebase Cloud Messaging)** delivers notifications on Android.
   Google receives the device token and the notification text. It is a data
   processor; the terms are the Firebase and Google APIs Terms of Service.
+- **Google (Google Drive)** stores the nightly encrypted backups
+  (`server/drive-backup.sh`, since 13 December 2026). The copy is encrypted on
+  the server with the owner's password before it leaves; Google has no key. It
+  is a data processor for this storage; the terms are Google's.
 - **The browser's push service** (for web subscriptions) — Mozilla, Apple or
   Google, depending on the browser. The notification content is encrypted on
   the server with the device's keys (`lib/push.ts`), so the push service
@@ -167,7 +171,9 @@ root and the service account can read (`chmod -R u=rwX,g=rX,o=`); the copy of
 the server `.env` inside a backup is readable by root alone (600). On the
 server the copies are not encrypted. The owner can take a copy off the
 server to his computer; such a copy is encrypted with his password before it
-leaves the server (`server/export-backup.sh`).
+leaves the server (`server/export-backup.sh`). Every night an encrypted copy
+also goes to the owner's Google Drive (`server/drive-backup.sh`); there the
+newest copies within 12 GB are kept and older ones are deleted automatically.
 
 ## Access
 

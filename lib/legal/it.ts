@@ -10,7 +10,7 @@ import type {LegalPack} from './types';
  * Устройство на четырёх языках одинаковое — сторожит tests/guards/legal-docs.mjs.
  */
 export const it: LegalPack = {
-  "updated": "2026-12-12",
+  "updated": "2026-12-13",
   "privacy": {
     "title": "Informativa sulla privacy",
     "intro": "Questa informativa spiega quali dati personali vengono trattati quando usi il sito {site} e l’app True Thrills per Android e Windows (di seguito, il «servizio»), per quali finalità, per quanto tempo vengono conservati e quali diritti hai. Il documento è redatto secondo il Regolamento generale sulla protezione dei dati (GDPR) e le leggi sulla protezione dei dati dei paesi in cui opera il servizio.",
@@ -75,6 +75,7 @@ export const it: LegalPack = {
         ],
         "bullets": [
           "Oracle (Oracle Cloud Infrastructure) — hosting del server su cui funzionano il sito, l’app e il database.",
+          "Google (Google Drive) — conservazione delle copie di backup cifrate fuori dal server. Google non ha la chiave per decifrarle: sono cifrate sul server prima dell’invio.",
           "Google (Firebase Cloud Messaging) — invio delle notifiche su Android. All’avvio l’app riceve da Google il token del dispositivo; arriva al nostro server solo se le notifiche sono attive. Google riceve il token e il testo della notifica.",
           "Servizi di notifiche push dei browser (Google, Mozilla, Apple, Microsoft) — invio delle notifiche nel browser. Il testo della notifica è cifrato con le chiavi del tuo dispositivo e il servizio non può leggerlo.",
           "Autorità pubbliche — solo se la legge lo richiede espressamente e solo nei limiti di tale richiesta."
@@ -96,7 +97,7 @@ export const it: LegalPack = {
           "Chiave dell’ascoltatore della diretta — fino alla fine della diretta.",
           "Commenti, segnalazioni e blocchi della community — fino a trenta giorni, poi vengono cancellati automaticamente. Pseudonimo e hash del codice di accesso — finché esiste il profilo.",
           "La corrispondenza con te — per il tempo necessario a rispondere alla richiesta e non oltre tre anni.",
-          "Copie di backup — vengono create sul server una volta al giorno, si conservano le ultime cinque, quelle più vecchie vengono cancellate automaticamente. Le copie che il titolare trasferisce dal server presso di sé sono cifrate; il titolare le conserva finché servono per ripristinare il servizio e cancella personalmente quelle superate."
+          "Copie di backup — vengono create sul server una volta al giorno, si conservano le ultime cinque, quelle più vecchie vengono cancellate automaticamente. Una volta al giorno una copia cifrata viene inviata anche al Google Drive del titolare; lì si conservano le copie più recenti nei limiti dello spazio assegnato e quelle più vecchie vengono cancellate automaticamente. Anche le copie che il titolare trasferisce dal server presso di sé sono cifrate; il titolare le conserva finché servono per ripristinare il servizio e cancella personalmente quelle superate."
         ]
       },
       {
