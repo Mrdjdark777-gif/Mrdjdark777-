@@ -147,8 +147,9 @@ beginning, from the stopping point only through "Continue".
 - After 15 December: merge Dependabot's Next.js security update (eight high
   severity fixes announced for that day) once its licence inventory is
   refreshed.
-- A restore drill on another machine; an uptime monitor independent of the
-  server.
+- Run `tools/windows/TrueThrills-AutoBackup.cmd` once (daily copy to the PC).
+- A restore drill on another machine. (The uptime monitor independent of the
+  server exists since 13 December: `.github/workflows/uptime.yml`.)
 
 **Next in the redesign:** the expanded player with a queue (round 2 of the
 package) — the owner has not started it.

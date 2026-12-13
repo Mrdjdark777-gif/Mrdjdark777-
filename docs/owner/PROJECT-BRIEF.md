@@ -252,6 +252,8 @@ the new copy has been written and verified.
 save you from losing the disk. `tools/windows/TrueThrills-Backup.cmd` asks the
 server (`server/export-backup.sh`) for a copy, which is encrypted with the
 owner's password, downloaded to the PC and verified by sha256.
+`TrueThrills-AutoBackup.cmd` turns this into a daily Windows task; the server
+reminds in Telegram after 3 days without a verified off-server copy.
 
 **Cleanup** (`server/server-cleanup.sh`) reports by default and deletes only
 with `--apply`: leftovers of interrupted updates, directories of finished

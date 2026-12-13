@@ -269,6 +269,49 @@ assert.ok(commands >= 6, 'командных файлов нашлось все�
  assert.ok(!/read -r/.test(call), 'сервер снова читает пароль через read -r — он оставляет \\r от Windows в пароле');
 }
 
+/**
+ * Автокопия (13 декабря): TrueThrills-AutoBackup.ps1 и режим -Unattended у
+ * TrueThrills-Server.ps1. Здесь то, что PowerShell отсюда не запустить, а
+ * ошибиться дорого: копия, уехавшая открытой; ssh, повисший в скрытом окне на
+ * вопросе о пароле; задача, созданная раньше, чем проверено, что копия вообще
+ * снимается; удаление чужих файлов из папки копий.
+ */
+{
+ const server = readFileSync(path.join(folder, 'TrueThrills-Server.ps1'), 'utf8');
+ const auto = readFileSync(path.join(folder, 'TrueThrills-AutoBackup.ps1'), 'utf8');
+ assert.match(server, /if\(\$Unattended\)\{\$SshOptions\+=@\('-o','BatchMode=yes'\)\}/,
+  'автокопия без BatchMode: вопрос ssh о пароле ключа повиснет в скрытом окне навсегда');
+ assert.match(server, /if\(\$Unattended\)\{throw '[^']*без пароля[^']*'\}/,
+  'автокопия без пароля обязана отказываться, а не уезжать открытой');
+ assert.match(server, /Get-Content -LiteralPath \$PassphraseFile -Raw \| ForEach-Object \{ \$_\.Trim\(\) \} \| ConvertTo-SecureString\s*$/m,
+  'пароль автокопии читается не из файла DPAPI (ConvertTo-SecureString без ключа)');
+ assert.doesNotMatch(server + auto, /AsPlainText|ConvertFrom-SecureString[^\n]*-Key\b|ConvertTo-SecureString[^\n]*-Key\b/,
+  'пароль автокопии должен храниться только под DPAPI этой учётной записи — без открытого текста и без общего ключа');
+ assert.match(server, /try\{ Invoke-Remote "cd \/opt\/truethrills && sudo bash server\/offsite-mark\.sh '\$\(\$Info\.sha256\)' '\$\(\$Info\.snapshot\)'" \| Out-Null \}\s*\ncatch\{/,
+  'отметка о копии на сервере должна ставиться после сверки и не ронять уже скачанную копию');
+ assert.match(server, /\$Info\.snapshot -notmatch '\^TrueThrills-\[0-9\]\{4\}-\[0-9\]\{2\}-\[0-9\]\{2\}T\[0-9-\]\+Z\$'/,
+  'имя снимка из ответа сервера идёт в команду ssh — его нужно проверять так же строго, как путь');
+ const prune = server.slice(server.indexOf('if($Keep -gt 0){'), server.indexOf('Write-Host "Проверенная копия сохранена'));
+ assert.match(prune, /\$_\.Name -match '\^TrueThrills-\[0-9\]\{4\}-[^']*\\\.tar\\\.gz\(\\\.enc\)\?\$' -and \$_\.FullName -ne \$Target/,
+  'удалять из папки копий можно только копии True Thrills и никогда — только что скачанную');
+ assert.ok(server.indexOf('if($Keep -gt 0){') > server.indexOf("throw 'Checksum mismatch"),
+  'старые копии удаляются только после того, как новая сверена по SHA-256');
+ // Установка автокопии.
+ assert.match(auto, /\[string\]\$BackupDirectory="\$env:USERPROFILE\\Documents\\TrueThrills-Backups\\Auto"/,
+  'автокопия должна жить в своей папке: иначе удаление старых копий съест копии, снятые вручную');
+ assert.match(auto, /if\(-not \$A\)\{throw/, 'автокопия должна отказываться от пустого пароля');
+ assert.match(auto, /if\(\$A -cne \$B\)\{throw/, 'пароль автокопии вводится дважды и сверяется с учётом регистра');
+ assert.match(auto, /\$First \| ConvertFrom-SecureString \| Set-Content/, 'пароль автокопии сохраняется под DPAPI');
+ const first = auto.indexOf('& $Tool -Action Backup -Unattended'), register = auto.indexOf('Register-ScheduledTask');
+ assert.ok(first > 0 && register > first, 'задача создаётся только после того, как первая копия снялась на глазах');
+ assert.match(auto, /-StartWhenAvailable/, 'пропущенная из-за выключенного компьютера копия должна сниматься при включении');
+ assert.match(auto, /-LogonType Interactive/, 'задача без сохранённого пароля Windows — только пока владелец вошёл в систему');
+ assert.match(auto, /-Action Backup -Unattended -PassphraseFile "\{1\}"/, 'задача должна запускать выгрузку в режиме автокопии');
+ for (const cmd of ['TrueThrills-AutoBackup.cmd', 'TrueThrills-AutoBackup-Off.cmd'])
+  assert.match(readFileSync(path.join(folder, cmd), 'utf8'), /TrueThrills-AutoBackup\.ps1/, cmd + ' не запускает TrueThrills-AutoBackup.ps1');
+ assert.match(readFileSync(path.join(folder, 'TrueThrills-AutoBackup-Off.cmd'), 'utf8'), / -Remove\r?$/m, 'выключатель должен вызывать -Remove');
+}
+
 console.log('PASS: все ' + commands + ' командных файла Windows — с концами строк CRLF и без метки, ' +
  'проверка ответа сервера принимает обе копии — открытую и зашифрованную, а пароль от копии едет на сервер в base64');
 console.log('PASS: все ' + checked + ' скрипта PowerShell с кириллицей начинаются с метки UTF-8, а все ' + guarded +

@@ -43,6 +43,16 @@ listeners but a robot downloading episodes in a loop.
 4. **Telegram alerts** — `server/notify.mjs`: site failure, low disk space,
    certificate, backups, the live worker, traffic. "All good again" arrives as
    one message once the trouble has passed.
+5. **Off-server copy reminder** (13 December) — the PC copies the server daily
+   (`tools/windows/TrueThrills-AutoBackup.cmd`) and marks each verified copy on
+   the server; after 3 days without one, Telegram says so once a day.
+   Insurance against Oracle reclaiming an idle Always Free machine or cutting
+   the free tier again.
+6. **External check** (13 December) — `.github/workflows/uptime.yml` opens the
+   site from GitHub every 15 minutes and emails on failure or a certificate
+   with less than 14 days left. It does not depend on the server, so it also
+   catches the case when the server and its Telegram alerts are gone. Free:
+   Actions minutes are free for a public repository.
 
 ## Protection
 

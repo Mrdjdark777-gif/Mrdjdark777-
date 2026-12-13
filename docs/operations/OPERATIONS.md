@@ -65,6 +65,38 @@ his own private copy of it.
 
 `tools\windows\TrueThrills-Restore.cmd` opens a downloaded copy again.
 
+### Every day, automatically (since 13 December 2026)
+
+A copy that depends on remembering to click is not taken. Run
+`tools\windows\TrueThrills-AutoBackup.cmd` once:
+
+1. It asks for the backup password twice — **the same password** as for the
+   manual copy, so one password opens every copy.
+2. It stores that password in `%LOCALAPPDATA%\TrueThrills\backup-passphrase.dpapi`,
+   encrypted by Windows (DPAPI): only this Windows account on this PC can read
+   it. It never goes into the repository or the task settings.
+3. It takes the first copy right away, in front of you. Only if that works does
+   it create the Windows scheduled task **"True Thrills - avtokopiya"**: every day
+   at 04:00, or as soon as the PC is switched on if it was off at that time.
+4. Copies go to `Documents\TrueThrills-Backups\Auto`, the newest 7 are kept.
+   Manual copies in `Documents\TrueThrills-Backups` are never deleted by it.
+   The log is `%LOCALAPPDATA%\TrueThrills\autobackup.log`.
+
+The task runs only while you are signed in to Windows (it has no stored Windows
+password). If the SSH key gets a password (step 5 in COSTS-AND-SECURITY), add
+it to the **OpenSSH Authentication Agent** with `ssh-add`: the agent keeps it
+across restarts, and the task uses it. Without the agent the automatic copy
+fails instead of hanging on a password prompt (`BatchMode=yes`).
+
+`TrueThrills-AutoBackup-Off.cmd` removes the task and the stored password; the
+copies stay.
+
+After every verified download — manual or automatic — the PC tells the server
+(`server/offsite-mark.sh` writes `data/operations/offsite-backup.json`). If no
+verified copy has left the server for **3 days**, the monitor sends a Telegram
+message once a day until a fresh one arrives (`server/offsite.mjs`). A server
+that has never had one starts counting from the first check after the update.
+
 About the password, honestly: **it is not stored anywhere and cannot be
 recovered.** Forget it and the copy is garbage. Write it down away from the
 computer that holds the copies; together they are pointless.
@@ -188,8 +220,17 @@ disk space; a new live stream is blocked when less than 1 GiB is free.
 certificate, backups, the live worker, traffic) once the owner connects a bot —
 see `docs/operations/COSTS-AND-SECURITY.md`. `MONITOR_WEBHOOK_URL` is an
 optional HTTPS endpoint that receives JSON `checkedAt/ok/issues`; keep any
-secret in the URL only in `.env`. An external uptime monitor that does not
-depend on this server is still not set up.
+secret in the URL only in `.env`.
+
+Those alerts die with the server. **From outside**, every 15 minutes GitHub runs
+`.github/workflows/uptime.yml` (`tools/dev/uptime-check.sh`): `/api/health`
+must answer 200 with `ok:true`, the home page must open, and the HTTPS
+certificate must have at least 14 days left. A failure fails the run, and GitHub
+emails the account the schedule belongs to; the reason is in the run's summary.
+A restart during an update survives three retries 20 seconds apart. GitHub may
+delay a scheduled run by a few minutes, and in a public repository it switches
+the schedule off after 60 days without commits — then turn it back on in
+Actions → Uptime.
 
 ## Updating the server from a phone (Termux)
 
@@ -301,8 +342,9 @@ job stops the app and the worker, so it can be skipped during a live stream.
 
 Not done yet:
 
-1. A check of the age of the last copy with an alert that does not depend on
-   this same server. Right now the date is only visible by opening the file.
+1. ~~A check of the age of the last copy.~~ Since 13 December the PC takes
+   an off-server copy daily and the monitor reminds after 3 days without one;
+   if the server itself is gone, the external check above emails instead.
 2. Retrying a skipped job after a live stream instead of waiting a day.
 3. A restore drill on another machine: database, sound, images and settings,
    then a check of real media addresses. Write down how much data may be lost

@@ -114,6 +114,8 @@ CI: `.github/workflows/web-checks.yml` runs on every push to
 `design/six-screens` and every pull request — lint, `npm test`, then the browser
 checks and walkthroughs. `android-build.yml` builds the APK and
 `desktop-build.yml` the Windows installer when their folders change.
+`uptime.yml` opens the live site every 15 minutes and fails, emailing the
+owner, when it is down, unhealthy or its certificate is about to expire.
 Dependabot watches dependencies for security updates.
 
 ## Repository map
@@ -138,8 +140,9 @@ server/         everything that runs on the server (VPS):
                 prune-*, server-cleanup.sh, data-status.mjs — cleanup and reports;
                 vps-setup.sh, enable-https.sh — first-time server setup
 tools/windows/  the owner's Windows programs: one-click server update,
-                encrypted off-server backup, opening a backup
-tools/dev/      development tools: icons, the licence inventory, APK publishing
+                encrypted off-server backup (by hand or daily), opening a backup
+tools/dev/      development tools: icons, the licence inventory, APK publishing,
+                the external uptime check
 scripts/        ONLY forwarders from old paths — see below
 .claude/        roles and workflow for AI assistants (docs/owner/ECC-SETUP.md)
 

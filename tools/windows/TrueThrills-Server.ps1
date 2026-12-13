@@ -6,7 +6,14 @@ param(
  [string]$KeyPath='',
  [string]$Branch='design/six-screens',
  [string]$ExpectedCommit='',
- [string]$BackupDirectory="$env:USERPROFILE\Documents\TrueThrills-Backups"
+ [string]$BackupDirectory="$env:USERPROFILE\Documents\TrueThrills-Backups",
+ # Автокопия (13 декабря, TrueThrills-AutoBackup.ps1): без вопросов, пароль —
+ # из файла, закрытого Windows для этой учётной записи; хранить последние Keep
+ # копий; вести журнал в LogFile.
+ [switch]$Unattended,
+ [string]$PassphraseFile='',
+ [int]$Keep=0,
+ [string]$LogFile=''
 )
 $ErrorActionPreference='Stop'
 if($Server -notmatch '^[A-Za-z0-9_.-]+@[A-Za-z0-9.-]+$'){throw 'Invalid SSH account/server.'}
@@ -14,6 +21,16 @@ if($Branch -notmatch '^[A-Za-z0-9][A-Za-z0-9._/-]*$'){throw 'Invalid branch.'}
 if($ExpectedCommit -and $ExpectedCommit -notmatch '^[a-f0-9]{40}$'){throw 'Invalid commit SHA.'}
 $SshOptions=@()
 if($KeyPath){$KeyPath=(Resolve-Path -LiteralPath $KeyPath).Path;$SshOptions=@('-i',$KeyPath)}
+# Без человека у окна ssh не должен ничего спрашивать: вопрос о пароле ключа
+# или о незнакомом сервере в скрытом окне повис бы навсегда. BatchMode
+# превращает любой такой вопрос в ошибку — автокопия честно не удастся, и
+# сервер через три дня напомнит об этом в Telegram.
+if($Unattended){$SshOptions+=@('-o','BatchMode=yes')}
+if($LogFile){
+ # Журнал автокопии: при каждом запуске дописывается, больше 1 МБ — заводится заново.
+ if((Test-Path -LiteralPath $LogFile) -and (Get-Item -LiteralPath $LogFile).Length -gt 1MB){Remove-Item -LiteralPath $LogFile -Force}
+ Start-Transcript -LiteralPath $LogFile -Append | Out-Null
+}
 # Родные программы пишут в поток ошибок обычный ход работы, а не беду: git
 # печатает туда «From https://github.com/…», scp — строку с ходом передачи.
 # Когда поток ошибок перенаправлен — а обновление так и делает, чтобы вести
@@ -94,7 +111,15 @@ if($Action -eq 'Telegram'){
 # Пароль уходит на сервер только по ssh и только в переменную окружения
 # самой команды: в историю оболочки и в список процессов он не попадает,
 # потому что читается там из стандартного ввода.
-$Secure=Read-Host -AsSecureString 'Пароль для шифрования копии (пустой — без шифрования, не рекомендуется)'
+if($Unattended){
+ # Пароль автокопии — из файла DPAPI: открыть его может только эта учётная
+ # запись Windows на этом компьютере. Без него копия не уезжает вовсе: открытой
+ # автоматически она не уйдёт никогда.
+ if(-not $PassphraseFile -or -not (Test-Path -LiteralPath $PassphraseFile)){throw 'Автокопия: нет файла с паролем. Запусти TrueThrills-AutoBackup.cmd заново.'}
+ $Secure=Get-Content -LiteralPath $PassphraseFile -Raw | ForEach-Object { $_.Trim() } | ConvertTo-SecureString
+}else{
+ $Secure=Read-Host -AsSecureString 'Пароль для шифрования копии (пустой — без шифрования, не рекомендуется)'
+}
 $Pass=[Runtime.InteropServices.Marshal]::PtrToStringAuto(
  [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure))
 if($Pass){
@@ -115,6 +140,7 @@ if($Pass){
  $Encoded=$null
  if($LASTEXITCODE -ne 0){throw 'SSH command failed. See the message above.'}
 }else{
+ if($Unattended){throw 'Автокопия без пароля не делается: копия уехала бы открытой.'}
  Write-Warning 'Пароль не задан: копия уедет открытой, а в ней .env и приватные ключи.'
  $Reply=Invoke-Remote 'cd /opt/truethrills && sudo bash server/export-backup.sh'
 }
@@ -122,7 +148,7 @@ $Pass=$null
 $Info=($Reply -join "`n") | ConvertFrom-Json
 # Зашифрованная копия называется backup.tar.gz.enc: раньше проверка её
 # отбрасывала, и выгрузка с паролем обрывалась на «Invalid backup response».
-if($Info.path -notmatch '^/var/tmp/TrueThrills-export-[A-Za-z0-9]+/backup\.tar\.gz(\.enc)?$' -or $Info.sha256 -notmatch '^[a-f0-9]{64}$'){throw 'Invalid backup response.'}
+if($Info.path -notmatch '^/var/tmp/TrueThrills-export-[A-Za-z0-9]+/backup\.tar\.gz(\.enc)?$' -or $Info.sha256 -notmatch '^[a-f0-9]{64}$' -or $Info.snapshot -notmatch '^TrueThrills-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9-]+Z$'){throw 'Invalid backup response.'}
 New-Item -ItemType Directory -Force -Path $BackupDirectory | Out-Null
 # Имя отражает, закрыта копия или нет: открытую нельзя принять за закрытую.
 $Suffix=if($Info.encrypted){'.tar.gz.enc'}else{'.tar.gz'}
@@ -141,9 +167,23 @@ $Stamp=Join-Path $BackupDirectory 'LAST-BACKUP.json'
  at=(Get-Date).ToString('o'); file=[IO.Path]::GetFileName($Target)
  sha256=$Info.sha256; snapshot=$Info.snapshot; encrypted=[bool]$Info.encrypted}) ))
 
+# Сервер отмечает, что проверенная копия ушла с него (13 декабря): по этой
+# отметке монитор напомнит в Telegram, если копии давно не было. Старый
+# сервер без server/offsite-mark.sh копию не портит — только предупреждение.
+try{ Invoke-Remote "cd /opt/truethrills && sudo bash server/offsite-mark.sh '$($Info.sha256)' '$($Info.snapshot)'" | Out-Null }
+catch{ Write-Warning 'Сервер не принял отметку о копии (обнови сервер). Сама копия цела.' }
+# Хранить последние Keep копий (автокопия — 7). Удаляются только копии
+# True Thrills в этой папке, никогда — только что скачанная.
+if($Keep -gt 0){
+ Get-ChildItem -LiteralPath $BackupDirectory -File |
+  Where-Object { $_.Name -match '^TrueThrills-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9-]+Z\.tar\.gz(\.enc)?$' -and $_.FullName -ne $Target } |
+  Sort-Object Name -Descending | Select-Object -Skip ([Math]::Max(0,$Keep-1)) |
+  ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force; Write-Host "Старая копия удалена: $($_.Name)" }
+}
 Write-Host "Проверенная копия сохранена: $Target"
 if($Info.encrypted){
  Write-Host 'Копия зашифрована. Открыть: .\TrueThrills-Restore.ps1 -Archive "<файл>"'
 }else{
  Write-Warning 'Копия НЕ зашифрована: в ней .env и приватные ключи. Задай пароль и повтори выгрузку.'
 }
+if($LogFile){Stop-Transcript | Out-Null}

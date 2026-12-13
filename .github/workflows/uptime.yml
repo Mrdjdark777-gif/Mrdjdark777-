@@ -1,0 +1,27 @@
+name: Uptime
+# Внешняя проверка сайта (13 декабря): каждые 15 минут GitHub открывает
+# truethrills.com снаружи. Если сайт лежит, нездоров или сертификат вот-вот
+# истечёт, запуск падает и GitHub присылает владельцу письмо. Подробности —
+# tools/dev/uptime-check.sh.
+#
+# GitHub запускает расписание только на ветке по умолчанию и может задержать
+# запуск на несколько минут. В открытом репозитории расписание выключается само
+# после 60 дней без коммитов — тогда его включают кнопкой в Actions.
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+jobs:
+  site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: tools/dev
+      - run: bash tools/dev/uptime-check.sh
