@@ -719,9 +719,11 @@ try {
   assert.ok(!getDb().$client.prepare("SELECT 1 FROM peers WHERE address_key LIKE '%203.0.113.7%'").get(),'в базе не должно быть самого адреса — только его ключ');
   // Вышел — место освободилось.
   await request('live',{action:'leave',peer:firstSeat.data.id,token:firstSeat.data.token},false,{'x-real-ip':'203.0.113.7'});
-  assert.equal((await seatFrom('203.0.113.7')).status,200,'после выхода место с адреса снова свободно');
-  // Брошенное место (без продления дольше 90 секунд) не считается.
-  getDb().$client.prepare("UPDATE peers SET heartbeat=? WHERE address_key=(SELECT address_key FROM peers WHERE id=?)").run(Date.now()-120000,firstSeat.data.id);
+  const again=await seatFrom('203.0.113.7');
+  assert.equal(again.status,200,'после выхода место с адреса снова свободно');
+  // Брошенное место (без продления дольше 90 секунд) не считается. Ключ
+  // адреса берётся у живого места: вышедшего в таблице уже нет.
+  getDb().$client.prepare("UPDATE peers SET heartbeat=? WHERE address_key=(SELECT address_key FROM peers WHERE id=?)").run(Date.now()-120000,again.data.id);
   assert.equal((await seatFrom('203.0.113.7')).status,200,'места, которые никто не продлевает, не держат адрес');
   // Частые входы с одного адреса: двадцать за десять минут, потом пауза.
   process.env.LIVE_SEATS_PER_ADDRESS='100';
