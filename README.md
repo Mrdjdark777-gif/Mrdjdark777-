@@ -65,6 +65,7 @@ A complete description for a newcomer: [docs/owner/PROJECT-BRIEF.md](docs/owner/
 | Reviewing the project (developer, lawyer, buyer) | [docs/owner/START-HERE.md](docs/owner/START-HERE.md) |
 | Continuing development (human or AI) | [docs/owner/HANDOFF.md](docs/owner/HANDOFF.md), then the rules in [CLAUDE.md](CLAUDE.md) |
 | Running the server | [docs/operations/OPERATIONS.md](docs/operations/OPERATIONS.md) |
+| Publishing the Android app in Galaxy Store | [docs/operations/GALAXY-STORE.md](docs/operations/GALAXY-STORE.md) |
 | Looking for the legal position | [docs/legal/RIGHTS.md](docs/legal/RIGHTS.md), [docs/legal/LEGAL.md](docs/legal/LEGAL.md) |
 
 ## Getting started
@@ -151,7 +152,7 @@ tests/fixtures/     test data: covers, the phone layout lock
 
 docs/owner/       start here, handoff, the project brief, AI assistant setup
 docs/releases/    release notes and the work log
-docs/operations/  server operations, costs and security, update workflow, TURN (historical)
+docs/operations/  server operations, costs and security, update workflow, Galaxy Store, TURN (historical)
 docs/audits/      reviews and audits
 docs/legal/       rights, third-party licences, personal data, the legal overview
 docs/design/      covers guide, the surfaces contract, the PC redesign

@@ -222,6 +222,12 @@ bookmarks. The signing key lives in GitHub Secrets (`ANDROID_KEYSTORE_BASE64`,
 computer. `docs/operations/UPDATE-WORKFLOW.md` records the agreed procedure for
 archives prepared by an assistant.
 
+Since 12 December 2026 the app is being prepared for Samsung Galaxy Store: the
+same APK goes to the site and to Seller Portal on every Android release, with
+the same package name, signing key and `versionCode`. The store rules, the
+owner's decisions (countries, seller account) and the listing texts are in
+`docs/operations/GALAXY-STORE.md`.
+
 Reader notes for whoever touches it:
 - Text layout is our own, not the browser's: `lib/page-text.ts`. The same
   layout feeds the real text and the image for the turn.
