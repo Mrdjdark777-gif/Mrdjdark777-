@@ -10,7 +10,7 @@ import type {LegalPack} from './types';
  * Устройство на четырёх языках одинаковое — сторожит tests/guards/legal-docs.mjs.
  */
 export const ro: LegalPack = {
-  "updated": "2026-12-12",
+  "updated": "2026-12-13",
   "privacy": {
     "title": "Politica de confidențialitate",
     "intro": "Această politică explică ce date cu caracter personal sunt prelucrate atunci când folosiți site-ul {site} și aplicația True Thrills pentru Android și Windows (denumite în continuare „serviciul”), în ce scop, cât timp sunt păstrate și ce drepturi aveți. Documentul este întocmit conform Regulamentului general privind protecția datelor (GDPR) și legilor privind protecția datelor din țările în care funcționează serviciul.",
@@ -75,6 +75,7 @@ export const ro: LegalPack = {
         ],
         "bullets": [
           "Oracle (Oracle Cloud Infrastructure) — găzduirea serverului pe care funcționează site-ul, aplicația și baza de date.",
+          "Google (Google Drive) — păstrarea copiilor de rezervă criptate în afara serverului. Google nu are cheia pentru decriptarea lor: copiile sunt criptate pe server înainte de trimitere.",
           "Google (Firebase Cloud Messaging) — livrarea notificărilor pe Android. La pornire, aplicația primește de la Google tokenul dispozitivului; acesta ajunge pe serverul nostru doar dacă notificările sunt activate. Google primește tokenul și textul notificării.",
           "Serviciile de notificări push ale browserelor (Google, Mozilla, Apple, Microsoft) — livrarea notificărilor în browser. Textul notificării este criptat cu cheile dispozitivului dumneavoastră, iar serviciul nu îl poate citi.",
           "Autoritățile publice — doar dacă legea o cere în mod expres și doar în limitele acestei cerințe."
@@ -96,7 +97,7 @@ export const ro: LegalPack = {
           "Cheia ascultătorului transmisiunii — până la sfârșitul transmisiunii.",
           "Comentariile, reclamațiile și blocările din comunitate — până la treizeci de zile, apoi se șterg automat. Pseudonimul și hash-ul codului de autentificare — cât timp există profilul.",
           "Corespondența cu dumneavoastră — cât timp este necesară pentru a răspunde solicitării și nu mai mult de trei ani.",
-          "Copiile de rezervă — se fac pe server o dată pe zi, se păstrează ultimele cinci, cele mai vechi se șterg automat. Copiile pe care operatorul le mută de pe server la sine sunt criptate; operatorul le păstrează cât timp sunt necesare pentru restaurarea serviciului și le șterge singur pe cele învechite."
+          "Copiile de rezervă — se fac pe server o dată pe zi, se păstrează ultimele cinci, cele mai vechi se șterg automat. O dată pe zi, o copie criptată este trimisă și în Google Drive-ul operatorului; acolo se păstrează cele mai recente copii în limita spațiului alocat, iar cele mai vechi se șterg automat. Și copiile pe care operatorul le mută de pe server la sine sunt criptate; operatorul le păstrează cât timp sunt necesare pentru restaurarea serviciului și le șterge singur pe cele învechite."
         ]
       },
       {

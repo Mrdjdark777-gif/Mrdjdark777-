@@ -43,6 +43,17 @@ listeners but a robot downloading episodes in a loop.
 4. **Telegram alerts** — `server/notify.mjs`: site failure, low disk space,
    certificate, backups, the live worker, traffic. "All good again" arrives as
    one message once the trouble has passed.
+5. **Copy to Google Drive** (13 December) — every night the server sends an
+   encrypted, verified copy to the owner's Google Drive (`server/drive-backup.sh`,
+   12 of the free 15 GB, access only to its own files); after 3 days without an
+   off-server copy, Telegram says so once a day.
+   Insurance against Oracle reclaiming an idle Always Free machine or cutting
+   the free tier again.
+6. **External check** (13 December) — `.github/workflows/uptime.yml` opens the
+   site from GitHub every 15 minutes and emails on failure or a certificate
+   with less than 14 days left. It does not depend on the server, so it also
+   catches the case when the server and its Telegram alerts are gone. Free:
+   Actions minutes are free for a public repository.
 
 ## Protection
 

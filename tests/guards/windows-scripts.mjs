@@ -269,6 +269,43 @@ assert.ok(commands >= 6, 'командных файлов нашлось все�
  assert.ok(!/read -r/.test(call), 'сервер снова читает пароль через read -r — он оставляет \\r от Windows в пароле');
 }
 
+/**
+ * Google Диск для ночных копий (13 декабря): -Action Drive в
+ * TrueThrills-Server.ps1. PowerShell отсюда не запустить, а ошибиться дорого:
+ * ключ Google или пароль копии в командной строке ssh (видны в списке
+ * процессов на сервере) или на экране; доступ ко всему Диску вместо файлов
+ * самого приложения; копия на Диск без пароля.
+ */
+{
+ const server = readFileSync(path.join(folder, 'TrueThrills-Server.ps1'), 'utf8');
+ const at = server.indexOf("if($Action -eq 'Drive'){");
+ assert.ok(at > 0, 'в TrueThrills-Server.ps1 нет действия Drive — подключать Google Диск нечем');
+ const drive = server.slice(at, server.indexOf('\n exit\n}\n', server.indexOf("Write-Host 'Готово. Каждую ночь", at)));
+ assert.match(server, /\[ValidateSet\([^)]*'Drive'[^)]*\)\]\[string\]\$Action/, 'действие Drive не разрешено в -Action');
+ assert.match(drive, /& \$Rclone authorize drive \$ClientId \$ClientSecret --drive-scope drive\.file /,
+  'доступ к Диску должен быть узким (drive.file — только файлы этого приложения) и через собственный ключ владельца');
+ assert.match(drive, /try\{ \$Payload \| & ssh @SshOptions \$Server 'cd \/opt\/truethrills && sudo bash server\/drive-setup\.sh' \}/,
+  'ключ Google и пароль копии должны уходить на сервер через стандартный ввод ssh, а не в командной строке');
+ assert.match(drive, /\$Payload=@\(\(& \$B64 \$A\),\(& \$B64 \$Token\),\(& \$B64 \$ClientId\),\(& \$B64 \$ClientSecret\)\)/,
+  'на сервер идут четыре строки в base64 в порядке, который ждёт server/drive-setup.sh: пароль, ключ, Client ID, Client secret');
+ for (const line of drive.split('\n'))
+  if (/Write-(Host|Output|Warning)|^\s*"/.test(line))
+   assert.doesNotMatch(line, /\$(Token|ClientSecret|A|B|Payload|Out)\b/, 'секрет выводится на экран: ' + line.trim());
+ assert.match(drive, /if\(-not \$A\)\{throw/, 'пустой пароль копии должен останавливать подключение');
+ assert.match(drive, /if\(\$A -cne \$B\)\{throw/, 'пароль копии вводится дважды и сверяется с учётом регистра');
+ assert.match(drive, /if\(\$A\.Length -lt 12\)\{throw/, 'короткий пароль копии должен останавливать подключение');
+ assert.match(drive, /\$SecretSecure=Read-Host -AsSecureString 'Client secret'/, 'Client secret вводится скрыто');
+ const cmd = readFileSync(path.join(folder, 'TrueThrills-GoogleDrive.cmd'), 'utf8');
+ assert.match(cmd, /TrueThrills-Server\.ps1" -Action Drive -KeyPath "D:\\True Thrills\\Private SSH - Key\\ssh-key-2026-09-06\.key"/,
+  'TrueThrills-GoogleDrive.cmd должен запускать -Action Drive с ключом SSH владельца');
+ // Ручная копия тоже отмечается на сервере — после сверки, не роняя копию.
+ assert.match(server, /try\{ Invoke-Remote "cd \/opt\/truethrills && sudo bash server\/offsite-mark\.sh '\$\(\$Info\.sha256\)' '\$\(\$Info\.snapshot\)'" \| Out-Null \}\s*\ncatch\{/,
+  'ручная копия должна отмечаться на сервере после сверки и не ронять уже скачанную копию');
+ assert.ok(server.indexOf('server/offsite-mark.sh') > server.indexOf("throw 'Checksum mismatch"), 'отметка — только после сверки SHA-256');
+ assert.match(server, /\$Info\.snapshot -notmatch '\^TrueThrills-\[0-9\]\{4\}-\[0-9\]\{2\}-\[0-9\]\{2\}T\[0-9-\]\+Z\$'/,
+  'имя снимка из ответа сервера идёт в команду ssh — его нужно проверять так же строго, как путь');
+}
+
 console.log('PASS: все ' + commands + ' командных файла Windows — с концами строк CRLF и без метки, ' +
  'проверка ответа сервера принимает обе копии — открытую и зашифрованную, а пароль от копии едет на сервер в base64');
 console.log('PASS: все ' + checked + ' скрипта PowerShell с кириллицей начинаются с метки UTF-8, а все ' + guarded +

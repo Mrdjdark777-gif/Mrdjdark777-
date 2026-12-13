@@ -139,6 +139,39 @@ Persistent=true
 [Install]
 WantedBy=timers.target
 UNIT
+# Копия на Google Диск (13 декабря): через час после ночной копии, самая
+# свежая проверенная. Пока Диск не подключён (server/drive-setup.sh), задача
+# ничего не делает. Неудача или эфир — повтор через час, до четырёх раз за ночь.
+# От root осознанно: читает снимки и пароль копии, доступные только root.
+cat > /etc/systemd/system/truethrills-drive.service <<'UNIT'
+[Unit]
+Description=True Thrills encrypted copy to Google Drive
+After=network-online.target truethrills-backup.service
+Wants=network-online.target
+StartLimitIntervalSec=12h
+StartLimitBurst=5
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/truethrills
+ExecStart=/bin/bash /opt/truethrills/server/drive-backup.sh
+Restart=on-failure
+RestartSec=1h
+Nice=19
+IOSchedulingClass=idle
+UMask=0077
+PrivateTmp=true
+ProtectHome=true
+UNIT
+cat > /etc/systemd/system/truethrills-drive.timer <<'UNIT'
+[Unit]
+Description=Nightly True Thrills copy to Google Drive
+[Timer]
+OnCalendar=*-*-* 05:00:00
+RandomizedDelaySec=15min
+Persistent=true
+[Install]
+WantedBy=timers.target
+UNIT
 cat > /etc/systemd/system/truethrills-monitor.service <<'UNIT'
 [Unit]
 Description=True Thrills health checks
@@ -165,7 +198,7 @@ WantedBy=timers.target
 UNIT
 systemctl daemon-reload
 systemctl enable truethrills.service
-systemctl enable --now truethrills-live.service truethrills-backup.timer truethrills-monitor.timer
+systemctl enable --now truethrills-live.service truethrills-backup.timer truethrills-monitor.timer truethrills-drive.timer
 
 # Предел тела запроса в nginx — под аудио до 300 МБ (lib/audio-limits.ts),
 # то есть выпуск на полтора–два часа при 320 кбит/с. Конфигурацию с доменом и

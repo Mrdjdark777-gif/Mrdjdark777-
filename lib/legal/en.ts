@@ -12,7 +12,7 @@ import type {LegalPack} from './types';
  * подстановки сверяет с русским tests/guards/legal-docs.mjs.
  */
 export const en: Pick<LegalPack,'updated'|'privacy'> = {
-  "updated": "2026-12-12",
+  "updated": "2026-12-13",
   "privacy": {
     "title": "Privacy Policy",
     "intro": "This policy explains what personal data is processed when you use the website {site} and the True Thrills apps for Android and Windows (the “service”), why it is processed, how long it is kept and what rights you have. It follows the requirements of the EU General Data Protection Regulation (GDPR) and the data protection laws of the countries where the service operates.",
@@ -77,6 +77,7 @@ export const en: Pick<LegalPack,'updated'|'privacy'> = {
         ],
         "bullets": [
           "Oracle (Oracle Cloud Infrastructure) — hosting of the server that runs the website, the app and the database.",
+          "Google (Google Drive) — storage of encrypted backups off the server. Google has no key to decrypt them: they are encrypted on the server before they are sent.",
           "Google (Firebase Cloud Messaging) — delivery of notifications on Android. At launch the app obtains a device token from Google; it reaches our server only when notifications are turned on. Google receives the token and the notification text.",
           "Browser push services (Google, Mozilla, Apple, Microsoft) — delivery of notifications to the browser. The notification text is encrypted with your device's keys, and the push service cannot read it.",
           "Public authorities — only where the law expressly requires it, and only to the extent required."
@@ -98,7 +99,7 @@ export const en: Pick<LegalPack,'updated'|'privacy'> = {
           "Live stream listener key — until the end of the stream.",
           "Community comments, reports and blocks — up to thirty days, then deleted automatically. The nickname and the sign-in code hash — for as long as the profile exists.",
           "Correspondence with you — as long as needed to answer your request, and no longer than three years.",
-          "Backups — created on the server once a day; the last five are kept, older ones are deleted automatically. Copies that the controller moves off the server are encrypted; the controller keeps them as long as they are needed to restore the service and deletes outdated ones."
+          "Backups — created on the server once a day; the last five are kept, older ones are deleted automatically. Once a day an encrypted copy is also sent to the controller’s Google Drive; there the newest copies that fit in the allotted space are kept and older ones are deleted automatically. Copies that the controller moves off the server to his own computer are encrypted too; the controller keeps them as long as they are needed to restore the service and deletes outdated ones."
         ]
       },
       {

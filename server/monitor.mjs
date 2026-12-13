@@ -4,6 +4,7 @@ import tls from 'node:tls';
 import {account,human,transmittedBytes} from './traffic.mjs';
 import {notify} from './notify.mjs';
 import {authAlerts} from './auth-alerts.mjs';
+import {offsiteNotice} from './offsite.mjs';
 const issues=[],base=new URL(process.env.PUBLIC_SITE_URL||'https://truethrills.com');
 try{const r=await fetch(new URL('/api/health',base),{signal:AbortSignal.timeout(10000),redirect:'error'});if(!r.ok||!(await r.json()).ok)issues.push('Application health check failed');}catch{issues.push('Application unreachable');}
 try{const fs=await statfs(process.env.STORAGE_DIR||'data');if(fs.bavail*fs.bsize<1024**3)issues.push('Less than 1 GiB free disk');}catch{issues.push('Cannot check disk');}
@@ -57,4 +58,17 @@ try{
   else console.error('Sign-in alert delivery failed: '+failed.join(', '));
  }
 }catch(e){console.error('Sign-in alerts: '+(e?.message||e));}
+// Копия вне сервера (13 декабря): давно не уезжала или не уезжала ни разу —
+// напоминание не чаще раза в сутки. Не дошло — напомним при следующей проверке.
+try{
+ let marker=null;try{marker=JSON.parse(await readFile('data/operations/offsite-backup.json','utf8'));}catch{}
+ let seen={};try{seen=JSON.parse(await readFile('data/operations/offsite-alert.json','utf8'));}catch{}
+ const r=offsiteNotice(marker,seen,Date.now());
+ let keep=r.state;
+ if(r.message){
+  const failed=await notify('True Thrills\n'+r.message,report);
+  if(failed.length){console.error('Offsite reminder delivery failed: '+failed.join(', '));keep={...r.state};if(Number.isFinite(seen.notifiedAt))keep.notifiedAt=seen.notifiedAt;else delete keep.notifiedAt;}
+ }
+ await writeFile('data/operations/offsite-alert.json',JSON.stringify(keep),{mode:0o600});
+}catch(e){console.error('Offsite backup check: '+(e?.message||e));}
 console.log(JSON.stringify(report));process.exitCode=issues.length?1:0;

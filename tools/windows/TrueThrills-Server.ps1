@@ -1,12 +1,14 @@
 ﻿# Windows PowerShell 5.1 / PowerShell 7. Run from the extracted source folder.
 [CmdletBinding()]
 param(
- [ValidateSet('Update','Status','Backup','Telegram')][string]$Action='Status',
+ [ValidateSet('Update','Status','Backup','Telegram','Drive')][string]$Action='Status',
  [string]$Server='ubuntu@129.152.8.230',
  [string]$KeyPath='',
  [string]$Branch='design/six-screens',
  [string]$ExpectedCommit='',
- [string]$BackupDirectory="$env:USERPROFILE\Documents\TrueThrills-Backups"
+ [string]$BackupDirectory="$env:USERPROFILE\Documents\TrueThrills-Backups",
+ # -Action Drive -Disconnect — забыть ключ Google и пароль копии на сервере.
+ [switch]$Disconnect
 )
 $ErrorActionPreference='Stop'
 if($Server -notmatch '^[A-Za-z0-9_.-]+@[A-Za-z0-9.-]+$'){throw 'Invalid SSH account/server.'}
@@ -91,6 +93,69 @@ if($Action -eq 'Telegram'){
  Write-Host '  Готово: в Telegram пришло пробное сообщение.' -ForegroundColor Green
  exit
 }
+# Google Диск для ночных копий (13 декабря): сервер сам каждую ночь
+# отправляет туда зашифрованную копию (server/drive-backup.sh). Здесь — один
+# раз дать ему доступ. Логин и пароль Google вводятся только на странице
+# Google в браузере; сюда и на сервер они не попадают.
+if($Action -eq 'Drive'){
+ if($Disconnect){
+  Invoke-Remote 'cd /opt/truethrills && sudo bash server/drive-setup.sh --disconnect'
+  Write-Host 'Доступ приложения можно снять и в Google: аккаунт → Безопасность → Сторонние приложения.'
+  exit
+ }
+ # rclone — официальная программа для облачных дисков (rclone.org). Она
+ # открывает страницу входа Google и получает ключ доступа.
+ $Rclone=Join-Path $PSScriptRoot 'rclone.exe'
+ if(-not (Test-Path -LiteralPath $Rclone)){
+  $Found=Get-Command rclone.exe -ErrorAction SilentlyContinue
+  if($Found){$Rclone=$Found.Source}else{
+   Write-Host 'Нужна программа rclone. Скачай с https://rclone.org/downloads/ (Windows, Intel/AMD — 64 Bit),'
+   Write-Host "распакуй архив и положи rclone.exe сюда: $PSScriptRoot"
+   Write-Host 'Потом запусти этот файл ещё раз.'
+   exit 1
+  }
+ }
+ Write-Host 'Ключ приложения Google (из Google Cloud Console → Clients):'
+ $ClientId=(Read-Host 'Client ID').Trim()
+ if($ClientId -notmatch '^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$'){throw 'Client ID не похож на ключ Google: он кончается на .apps.googleusercontent.com.'}
+ $SecretSecure=Read-Host -AsSecureString 'Client secret'
+ $Plain={param($s)[Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))}
+ $ClientSecret=(& $Plain $SecretSecure).Trim()
+ if($ClientSecret -notmatch '^[A-Za-z0-9_-]{8,100}$'){throw 'Client secret не похож на ключ Google (обычно начинается с GOCSPX-).'}
+ Write-Host ''
+ Write-Host 'Пароль копии — ТОТ ЖЕ, что для ручной копии (из менеджера паролей).'
+ Write-Host 'Им будет зашифрована каждая копия на Диске; без него ни одну не открыть.'
+ $A=& $Plain (Read-Host -AsSecureString 'Пароль копии')
+ $B=& $Plain (Read-Host -AsSecureString 'Ещё раз')
+ if(-not $A){throw 'Пароль пустой: открытой копия на Диск не уйдёт.'}
+ if($A -cne $B){throw 'Пароли не совпали. Запусти ещё раз.'}
+ if($A.Length -lt 12){throw 'Пароль короче 12 знаков: для копии с .env и ключами этого мало.'}
+ $B=$null
+ Write-Host ''
+ Write-Host 'Сейчас откроется страница Google. Войди в свой аккаунт и нажми «Продолжить» / «Разрешить».'
+ Write-Host 'Должен быть запрошен доступ ТОЛЬКО к файлам, которые использует это приложение.'
+ Write-Host 'Если просят доступ ко ВСЕМ файлам Диска — закрой страницу и напиши Claude.'
+ # Узкий доступ: drive.file — только файлы, созданные этой программой.
+ $Was=$ErrorActionPreference; $ErrorActionPreference='Continue'
+ try{ $Out=& $Rclone authorize drive $ClientId $ClientSecret --drive-scope drive.file 2>&1 | ForEach-Object { "$_" } } finally{ $ErrorActionPreference=$Was }
+ if($LASTEXITCODE -ne 0){throw 'Google не выдал доступ (окно закрыто или отказ). Запусти ещё раз.'}
+ # rclone печатает ключ между «--->» и «<---End paste». На экран он не выводится.
+ if((($Out -join "`n") -notmatch '(?s)--->\s*(\{.*?\})\s*<---End paste')){throw 'Не нашёл ключ доступа в ответе rclone. Запусти ещё раз.'}
+ $Token=$Matches[1]
+ $B64={param($v)[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($v))}
+ # Всё — через стандартный ввод ssh, в base64: ни в командной строке, ни в
+ # списке процессов на сервере этого нет (как пароль у выгрузки копии ниже).
+ $Payload=@((& $B64 $A),(& $B64 $Token),(& $B64 $ClientId),(& $B64 $ClientSecret))
+ $A=$null; $Token=$null; $ClientSecret=$null; $Out=$null
+ Write-Host 'Передаю доступ на сервер и отправляю первую копию...'
+ $Was=$ErrorActionPreference; $ErrorActionPreference='Continue'
+ try{ $Payload | & ssh @SshOptions $Server 'cd /opt/truethrills && sudo bash server/drive-setup.sh' } finally{ $ErrorActionPreference=$Was }
+ $Payload=$null
+ if($LASTEXITCODE -ne 0){throw 'Подключение не удалось — сообщение сервера выше.'}
+ Write-Host ''
+ Write-Host 'Готово. Каждую ночь сервер сам отправляет зашифрованную копию в папку TrueThrills-Backups на твоём Google Диске.'
+ exit
+}
 # Пароль уходит на сервер только по ssh и только в переменную окружения
 # самой команды: в историю оболочки и в список процессов он не попадает,
 # потому что читается там из стандартного ввода.
@@ -122,7 +187,7 @@ $Pass=$null
 $Info=($Reply -join "`n") | ConvertFrom-Json
 # Зашифрованная копия называется backup.tar.gz.enc: раньше проверка её
 # отбрасывала, и выгрузка с паролем обрывалась на «Invalid backup response».
-if($Info.path -notmatch '^/var/tmp/TrueThrills-export-[A-Za-z0-9]+/backup\.tar\.gz(\.enc)?$' -or $Info.sha256 -notmatch '^[a-f0-9]{64}$'){throw 'Invalid backup response.'}
+if($Info.path -notmatch '^/var/tmp/TrueThrills-export-[A-Za-z0-9]+/backup\.tar\.gz(\.enc)?$' -or $Info.sha256 -notmatch '^[a-f0-9]{64}$' -or $Info.snapshot -notmatch '^TrueThrills-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9-]+Z$'){throw 'Invalid backup response.'}
 New-Item -ItemType Directory -Force -Path $BackupDirectory | Out-Null
 # Имя отражает, закрыта копия или нет: открытую нельзя принять за закрытую.
 $Suffix=if($Info.encrypted){'.tar.gz.enc'}else{'.tar.gz'}
@@ -141,6 +206,11 @@ $Stamp=Join-Path $BackupDirectory 'LAST-BACKUP.json'
  at=(Get-Date).ToString('o'); file=[IO.Path]::GetFileName($Target)
  sha256=$Info.sha256; snapshot=$Info.snapshot; encrypted=[bool]$Info.encrypted}) ))
 
+# Сервер отмечает, что проверенная копия ушла с него (13 декабря): по этой
+# отметке монитор напомнит в Telegram, если копии давно не было. Старый
+# сервер без server/offsite-mark.sh копию не портит — только предупреждение.
+try{ Invoke-Remote "cd /opt/truethrills && sudo bash server/offsite-mark.sh '$($Info.sha256)' '$($Info.snapshot)'" | Out-Null }
+catch{ Write-Warning 'Сервер не принял отметку о копии (обнови сервер). Сама копия цела.' }
 Write-Host "Проверенная копия сохранена: $Target"
 if($Info.encrypted){
  Write-Host 'Копия зашифрована. Открыть: .\TrueThrills-Restore.ps1 -Archive "<файл>"'

@@ -65,8 +65,80 @@ his own private copy of it.
 
 `tools\windows\TrueThrills-Restore.cmd` opens a downloaded copy again.
 
-About the password, honestly: **it is not stored anywhere and cannot be
-recovered.** Forget it and the copy is garbage. Write it down away from the
+### Every night, to Google Drive (since 13 December 2026)
+
+The server itself sends an encrypted copy to the owner's Google Drive every
+night; the PC is not needed. `truethrills-drive.timer` runs
+`server/drive-backup.sh` at 05:00, an hour after the server's own copy:
+
+1. It takes the newest verified snapshot; if it is already on the Drive, it
+   does nothing.
+2. It packs and encrypts it exactly like the manual copy (same password, same
+   format): `tools\windows\TrueThrills-Restore.cmd` opens it. The archive is
+   streamed to the Drive, so the server never needs space for a second copy.
+3. It uploads under a temporary name (`….partial`), compares the MD5 on the
+   Drive with what was sent, and only then gives it its real name. A broken
+   upload is deleted.
+4. It keeps the newest copies that fit in **12 GB** of the free 15 GB (to
+   change: `sudo systemctl edit truethrills-drive`, `Environment=DRIVE_BUDGET_GB=…`), deleting from the oldest — permanently, not to the Drive's trash,
+   which would still take space. The newest old copy stays until the new one is
+   verified. Files it did not create are never touched.
+5. During a live stream it waits an hour; on any failure systemd retries an
+   hour later (up to five times).
+
+Access is narrow (`drive.file`): the server sees only the files it created in
+the folder `TrueThrills-Backups`, nothing else on the Drive. The Google key and
+the copy password live in `/var/lib/truethrills-drive`, root only. Honest
+limits: whoever takes over the server also gets that password and can delete
+the copies on the Drive. Only a manual copy on the PC is out of the server's
+reach, so take one by hand now and then (say, monthly).
+
+The log: `sudo journalctl -u truethrills-drive -n 50`. Run it now:
+`sudo systemctl start truethrills-drive`.
+
+#### Connecting the Drive (the owner, once, about 15 minutes)
+
+Google is switching off rclone's shared app key in 2026, so the owner needs his
+own (free). Nobody else ever needs the Google password: it is typed only on
+Google's own page.
+
+1. <https://console.cloud.google.com> → create a project, e.g. "True Thrills
+   Backup".
+2. APIs & Services → Library → **Google Drive API** → Enable.
+3. Google Auth Platform (OAuth consent screen) → Get started: app name
+   "True Thrills Backup", your email, audience **External**, contact email →
+   Create.
+4. Data Access → Add or remove scopes → tick
+   `…/auth/drive.file` ("only the specific files you use with this app") →
+   Update → Save. Nothing else.
+5. Audience → **Publish app** → Confirm. In "Testing" Google cuts the access
+   every week. If the button is grey, fill in Branding: home page
+   `https://truethrills.com`, privacy policy `https://truethrills.com/privacy`.
+6. Clients → Create client → type **Desktop app** → Create. Save the Client ID
+   and Client secret in the password manager.
+7. Download rclone from <https://rclone.org/downloads/> (Windows, Intel/AMD —
+   64 Bit), unpack it and put `rclone.exe` next to
+   `TrueThrills-GoogleDrive.cmd`.
+8. After the server update, double click `tools\windows\TrueThrills-GoogleDrive.cmd`:
+   Client ID, Client secret, the copy password twice (**the same** as for the
+   manual copy), then Google opens in the browser. Sign in and allow. The
+   page must ask only for files used with this app; if it asks for all of the
+   Drive, close it. Google may warn that the app is not verified: it is your
+   own app → Advanced → continue. The window then shows the first copy going
+   to the Drive.
+
+Disconnect: `TrueThrills-Server.ps1 -Action Drive -Disconnect` (the copies on
+the Drive stay), and in Google: Account → Security → Third-party apps.
+
+After every verified copy — to the Drive, or downloaded by hand — the server
+marks it (`server/offsite-mark.sh` writes `data/operations/offsite-backup.json`). If no
+verified copy has left the server for **3 days**, the monitor sends a Telegram
+message once a day until a fresh one arrives (`server/offsite.mjs`). A server
+that has never had one starts counting from the first check after the update.
+
+About the password, honestly: **it cannot be recovered.** Forget it and the
+copy is garbage. The server keeps it for the nightly Drive copies (root only),
+but that is no place to look it up — keep it in the password manager. Write it down away from the
 computer that holds the copies; together they are pointless.
 
 The encryption is not decoration: the archive contains `.env`, the private
@@ -188,8 +260,17 @@ disk space; a new live stream is blocked when less than 1 GiB is free.
 certificate, backups, the live worker, traffic) once the owner connects a bot —
 see `docs/operations/COSTS-AND-SECURITY.md`. `MONITOR_WEBHOOK_URL` is an
 optional HTTPS endpoint that receives JSON `checkedAt/ok/issues`; keep any
-secret in the URL only in `.env`. An external uptime monitor that does not
-depend on this server is still not set up.
+secret in the URL only in `.env`.
+
+Those alerts die with the server. **From outside**, every 15 minutes GitHub runs
+`.github/workflows/uptime.yml` (`tools/dev/uptime-check.sh`): `/api/health`
+must answer 200 with `ok:true`, the home page must open, and the HTTPS
+certificate must have at least 14 days left. A failure fails the run, and GitHub
+emails the account the schedule belongs to; the reason is in the run's summary.
+A restart during an update survives three retries 20 seconds apart. GitHub may
+delay a scheduled run by a few minutes, and in a public repository it switches
+the schedule off after 60 days without commits — then turn it back on in
+Actions → Uptime.
 
 ## Updating the server from a phone (Termux)
 
@@ -301,8 +382,10 @@ job stops the app and the worker, so it can be skipped during a live stream.
 
 Not done yet:
 
-1. A check of the age of the last copy with an alert that does not depend on
-   this same server. Right now the date is only visible by opening the file.
+1. ~~A check of the age of the last copy.~~ Since 13 December the server
+   sends an encrypted copy to Google Drive nightly and the monitor reminds after
+   3 days without one; if the server itself is gone, the external check above
+   emails instead.
 2. Retrying a skipped job after a live stream instead of waiting a day.
 3. A restore drill on another machine: database, sound, images and settings,
    then a check of real media addresses. Write down how much data may be lost
