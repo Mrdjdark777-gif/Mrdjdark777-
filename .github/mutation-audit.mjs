@@ -10,7 +10,7 @@ const M = [
  ['app/api/live/route.ts', 'heartbeat:now,addressKey:address}', 'heartbeat:now,addressKey:null}', 'tests/integration/api-integration.mjs', 'третье место с того же адреса'],
  ['app/api/live-stream/route.ts', " if(!privileged&&recording.state==='failed')return result({error:'#err.notFound'},404);\n", '', 'tests/integration/api-integration.mjs', 'сорвавшейся записи слушателю не отдаётся'],
  ['lib/rate-limit.ts', "(row?.attempts ?? 0) >= max ? wait : 0, 0);", "0, 0);", 'tests/integration/api-integration.mjs', 'предел адреса исчерпан'],
- ['lib/rate-limit.ts', 'pending += part.value.byteLength;', 'pending += part.value.byteLength * 5;', 'tests/integration/api-integration.mjs', 'считается отданное, а не весь файл'],
+ ['lib/rate-limit.ts', 'pending += part.value.byteLength;', 'pending += part.value.byteLength * 5;', 'tests/integration/api-integration.mjs', 'байт из 10 — ещё можно'],
  ['lib/rate-limit.ts', "      if (pending >= 4 * 1024 * 1024 && flush()) {", "      if (false) {", 'tests/integration/api-integration.mjs', 'отдача должна оборваться'],
  ['lib/push.ts', "  if(r.status===404){await r.body?.cancel();return 'invalid';}", "  if(r.status===404){await r.body?.cancel();return 'ok';}", 'tests/integration/api-integration.mjs', 'токен, которого Google не знает, не регистрируется: gone'],
  ['lib/push.ts', "  await r.body?.cancel();return 'unknown';\n }catch{return 'unknown';}", "  await r.body?.cancel();return 'invalid';\n }catch{return 'unknown';}", 'tests/integration/api-integration.mjs', 'Google не ответил ясно'],

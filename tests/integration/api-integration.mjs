@@ -755,12 +755,14 @@ try {
    const at=Date.now();
    getDb().$client.prepare("INSERT INTO live_recordings(id,owner_id,title,state,next_sequence,bytes,created_at,updated_at,playlist) VALUES(?,?,?,?,?,?,?,?,?)")
     .run(failedId,'owner','Сорвавшийся эфир','failed',3,1000,at,at,generation+'/index.m3u8');
-   const stream=(signedIn,file)=>request('live-stream',undefined,signedIn,{},'?id='+failedId+(file?'&file='+encodeURIComponent(file):''));
-   const info=await stream(false);
+   const info=await request('live-stream',undefined,false,{},'?id='+failedId);
    assert.equal(info.status,200,'состояние сорвавшейся записи слушателю видно — плеер должен понять, что эфир закончился');
    assert.equal(info.data.state,'failed');
-   assert.equal((await stream(false,'index.m3u8')).status,404,'плейлист сорвавшейся записи слушателю не отдаётся');
-   assert.equal((await stream(false,generation+'/seg-000000.ts')).status,404,'звук сорвавшейся записи слушателю не отдаётся');
+   // Файлы — через dispatch: отданный по ошибке плейлист — это текст, а не
+   // JSON, и проверка должна назвать поломку, а не упасть на разборе ответа.
+   const file=(name)=>dispatch('live-stream',{method:'GET',search:'?id='+failedId+'&file='+encodeURIComponent(name)});
+   assert.equal((await file('index.m3u8')).status,404,'плейлист сорвавшейся записи слушателю не отдаётся');
+   assert.equal((await file(generation+'/seg-000000.ts')).status,404,'звук сорвавшейся записи слушателю не отдаётся');
    const ownerPlaylist=await dispatch('live-stream',{method:'GET',headers:{cookie:ownerCookie},search:'?id='+failedId+'&file=index.m3u8'});
    assert.equal(ownerPlaylist.status,200,'автор свою сорвавшуюся запись слушать может');
    assert.match(await ownerPlaylist.text(),/seg-000000\.ts/);
