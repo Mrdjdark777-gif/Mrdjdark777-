@@ -3,7 +3,7 @@
  * Копия вне сервера (13 декабря): отметка о скачанной копии
  * (server/offsite-mark.sh) и напоминание монитора (server/offsite.mjs).
  *
- * Ошибка в одну сторону — автокопия тихо ломается, и владелец узнаёт об этом
+ * Ошибка в одну сторону — ночная копия на Google Диск тихо ломается, и владелец узнаёт об этом
  * в день, когда Oracle уже забрал сервер. В другую — напоминание каждые пять
  * минут, и его перестают читать.
  */
@@ -12,7 +12,7 @@ import {execFileSync} from 'node:child_process';
 import {mkdtempSync, readFileSync, rmSync, statSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
-import {MAX_DAYS, offsiteNotice} from '../../server/offsite.mjs';
+import {MAX_DAYS, driveRetention, offsiteNotice} from '../../server/offsite.mjs';
 
 const root = path.resolve(import.meta.dirname, '..', '..');
 const DAY = 86400000, now = Date.UTC(2026, 11, 13, 9, 0);
@@ -38,7 +38,7 @@ assert.equal(r.message, null, 'в первый день без копии не �
 assert.equal(r.state.missingSince, now, 'запомнить, с какого момента копии нет');
 assert.equal(offsiteNotice(null, r.state, now + MAX_DAYS * DAY - 1).message, null);
 const missing = offsiteNotice(null, r.state, now + MAX_DAYS * DAY + 1);
-assert.match(missing.message ?? '', /нет ни одной.*TrueThrills-AutoBackup\.cmd/s, 'копии нет дольше срока — напоминание, что делать');
+assert.match(missing.message ?? '', /нет ни одной.*TrueThrills-GoogleDrive\.cmd/s, 'копии нет дольше срока — напоминание, что делать');
 // Испорченная отметка — как её отсутствие, монитор не падает.
 for (const junk of [{at: 'вчера'}, {at: 5}, {}, 'x']) {
   assert.equal(offsiteNotice(junk, {}, now).message, null, 'испорченная отметка не должна сразу тревожить: ' + JSON.stringify(junk));
@@ -76,4 +76,29 @@ try {
   rmSync(dir, {recursive: true, force: true});
 }
 
-console.log('PASS: копия вне сервера — отметка пишется только верная, напоминание о старой или отсутствующей копии раз в сутки');
+// Сколько копий держать на Google Диске (driveRetention).
+{
+  const G = 1e9, copy = (day, size) => ({Name: `TrueThrills-2026-12-${day}T04-00-00-000Z.tar.gz.enc`, Size: size});
+  const names = (list) => list.map((f) => f.Name);
+  const four = [copy(10, 3 * G), copy(11, 3 * G), copy(12, 3 * G), copy(13, 3 * G)];
+  // Перед закачкой новой (3 ГБ) в 12 ГБ влезают три свежих: самая старая уходит.
+  assert.deepEqual(driveRetention(four, 12 * G, 3 * G), names(four.slice(0, 1)), 'перед закачкой освободить место под новую копию, удаляя с самой старой');
+  // После закачки бюджет без запаса: все четыре по 3 ГБ влезают в 12.
+  assert.deepEqual(driveRetention(four, 12 * G), [], 'копии, которые влезают в бюджет, не трогать');
+  // Порядок списка не важен — свежесть по имени (в нём время снимка).
+  assert.deepEqual(driveRetention([...four].reverse(), 12 * G, 3 * G), names(four.slice(0, 1)), 'свежесть — по времени в имени, а не по порядку в списке');
+  // Копия больше бюджета: самая свежая старая остаётся до проверки новой.
+  const big = [copy(11, 8 * G), copy(12, 8 * G)];
+  assert.deepEqual(driveRetention(big, 12 * G, 8 * G), names(big.slice(0, 1)), 'самую свежую старую копию не удалять до закачки новой, даже сверх бюджета');
+  assert.deepEqual(driveRetention(big, 12 * G), names(big.slice(0, 1)), 'после закачки — оставить только новую, если вдвоём не влезают');
+  // Удаляются только свои копии подряд от старых; чужие файлы и папки — никогда.
+  const mixed = [copy(10, 3 * G), {Name: 'notes.txt', Size: 50 * G}, {Name: 'TrueThrills-2026-12-09T04-00-00-000Z.tar.gz.enc', Size: 1, IsDir: true},
+    {Name: 'TrueThrills-2026-12-11T04-00-00-000Z.tar.gz.enc.partial', Size: 9 * G}, copy(12, 5 * G), copy(13, 5 * G)];
+  assert.deepEqual(driveRetention(mixed, 12 * G), names([copy(10, 0)]), 'чужие файлы, папки и оборванные закачки не считаются и не удаляются');
+  // Держатся только самые свежие подряд: маленькую старую за большой не оставлять.
+  assert.deepEqual(driveRetention([copy(10, 1 * G), copy(11, 9 * G), copy(12, 9 * G)], 12 * G), names([copy(10, 0), copy(11, 0)]),
+    'после первой не влезшей копии удаляются все более старые, даже маленькие');
+  assert.deepEqual(driveRetention(null, 12 * G), [], 'пустой или испорченный список — удалять нечего');
+}
+
+console.log('PASS: копия вне сервера — отметка пишется только верная, напоминание о старой или отсутствующей копии раз в сутки, на Google Диске держатся свежие копии в пределах бюджета');

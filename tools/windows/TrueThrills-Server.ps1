@@ -1,19 +1,14 @@
 ﻿# Windows PowerShell 5.1 / PowerShell 7. Run from the extracted source folder.
 [CmdletBinding()]
 param(
- [ValidateSet('Update','Status','Backup','Telegram')][string]$Action='Status',
+ [ValidateSet('Update','Status','Backup','Telegram','Drive')][string]$Action='Status',
  [string]$Server='ubuntu@129.152.8.230',
  [string]$KeyPath='',
  [string]$Branch='design/six-screens',
  [string]$ExpectedCommit='',
  [string]$BackupDirectory="$env:USERPROFILE\Documents\TrueThrills-Backups",
- # Автокопия (13 декабря, TrueThrills-AutoBackup.ps1): без вопросов, пароль —
- # из файла, закрытого Windows для этой учётной записи; хранить последние Keep
- # копий; вести журнал в LogFile.
- [switch]$Unattended,
- [string]$PassphraseFile='',
- [int]$Keep=0,
- [string]$LogFile=''
+ # -Action Drive -Disconnect — забыть ключ Google и пароль копии на сервере.
+ [switch]$Disconnect
 )
 $ErrorActionPreference='Stop'
 if($Server -notmatch '^[A-Za-z0-9_.-]+@[A-Za-z0-9.-]+$'){throw 'Invalid SSH account/server.'}
@@ -21,16 +16,6 @@ if($Branch -notmatch '^[A-Za-z0-9][A-Za-z0-9._/-]*$'){throw 'Invalid branch.'}
 if($ExpectedCommit -and $ExpectedCommit -notmatch '^[a-f0-9]{40}$'){throw 'Invalid commit SHA.'}
 $SshOptions=@()
 if($KeyPath){$KeyPath=(Resolve-Path -LiteralPath $KeyPath).Path;$SshOptions=@('-i',$KeyPath)}
-# Без человека у окна ssh не должен ничего спрашивать: вопрос о пароле ключа
-# или о незнакомом сервере в скрытом окне повис бы навсегда. BatchMode
-# превращает любой такой вопрос в ошибку — автокопия честно не удастся, и
-# сервер через три дня напомнит об этом в Telegram.
-if($Unattended){$SshOptions+=@('-o','BatchMode=yes')}
-if($LogFile){
- # Журнал автокопии: при каждом запуске дописывается, больше 1 МБ — заводится заново.
- if((Test-Path -LiteralPath $LogFile) -and (Get-Item -LiteralPath $LogFile).Length -gt 1MB){Remove-Item -LiteralPath $LogFile -Force}
- Start-Transcript -LiteralPath $LogFile -Append | Out-Null
-}
 # Родные программы пишут в поток ошибок обычный ход работы, а не беду: git
 # печатает туда «From https://github.com/…», scp — строку с ходом передачи.
 # Когда поток ошибок перенаправлен — а обновление так и делает, чтобы вести
@@ -108,18 +93,73 @@ if($Action -eq 'Telegram'){
  Write-Host '  Готово: в Telegram пришло пробное сообщение.' -ForegroundColor Green
  exit
 }
+# Google Диск для ночных копий (13 декабря): сервер сам каждую ночь
+# отправляет туда зашифрованную копию (server/drive-backup.sh). Здесь — один
+# раз дать ему доступ. Логин и пароль Google вводятся только на странице
+# Google в браузере; сюда и на сервер они не попадают.
+if($Action -eq 'Drive'){
+ if($Disconnect){
+  Invoke-Remote 'cd /opt/truethrills && sudo bash server/drive-setup.sh --disconnect'
+  Write-Host 'Доступ приложения можно снять и в Google: аккаунт → Безопасность → Сторонние приложения.'
+  exit
+ }
+ # rclone — официальная программа для облачных дисков (rclone.org). Она
+ # открывает страницу входа Google и получает ключ доступа.
+ $Rclone=Join-Path $PSScriptRoot 'rclone.exe'
+ if(-not (Test-Path -LiteralPath $Rclone)){
+  $Found=Get-Command rclone.exe -ErrorAction SilentlyContinue
+  if($Found){$Rclone=$Found.Source}else{
+   Write-Host 'Нужна программа rclone. Скачай с https://rclone.org/downloads/ (Windows, Intel/AMD — 64 Bit),'
+   Write-Host "распакуй архив и положи rclone.exe сюда: $PSScriptRoot"
+   Write-Host 'Потом запусти этот файл ещё раз.'
+   exit 1
+  }
+ }
+ Write-Host 'Ключ приложения Google (из Google Cloud Console → Clients):'
+ $ClientId=(Read-Host 'Client ID').Trim()
+ if($ClientId -notmatch '^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$'){throw 'Client ID не похож на ключ Google: он кончается на .apps.googleusercontent.com.'}
+ $SecretSecure=Read-Host -AsSecureString 'Client secret'
+ $Plain={param($s)[Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s))}
+ $ClientSecret=(& $Plain $SecretSecure).Trim()
+ if($ClientSecret -notmatch '^[A-Za-z0-9_-]{8,100}$'){throw 'Client secret не похож на ключ Google (обычно начинается с GOCSPX-).'}
+ Write-Host ''
+ Write-Host 'Пароль копии — ТОТ ЖЕ, что для ручной копии (из менеджера паролей).'
+ Write-Host 'Им будет зашифрована каждая копия на Диске; без него ни одну не открыть.'
+ $A=& $Plain (Read-Host -AsSecureString 'Пароль копии')
+ $B=& $Plain (Read-Host -AsSecureString 'Ещё раз')
+ if(-not $A){throw 'Пароль пустой: открытой копия на Диск не уйдёт.'}
+ if($A -cne $B){throw 'Пароли не совпали. Запусти ещё раз.'}
+ if($A.Length -lt 12){throw 'Пароль короче 12 знаков: для копии с .env и ключами этого мало.'}
+ $B=$null
+ Write-Host ''
+ Write-Host 'Сейчас откроется страница Google. Войди в свой аккаунт и нажми «Продолжить» / «Разрешить».'
+ Write-Host 'Должен быть запрошен доступ ТОЛЬКО к файлам, которые использует это приложение.'
+ Write-Host 'Если просят доступ ко ВСЕМ файлам Диска — закрой страницу и напиши Claude.'
+ # Узкий доступ: drive.file — только файлы, созданные этой программой.
+ $Was=$ErrorActionPreference; $ErrorActionPreference='Continue'
+ try{ $Out=& $Rclone authorize drive $ClientId $ClientSecret --drive-scope drive.file 2>&1 | ForEach-Object { "$_" } } finally{ $ErrorActionPreference=$Was }
+ if($LASTEXITCODE -ne 0){throw 'Google не выдал доступ (окно закрыто или отказ). Запусти ещё раз.'}
+ # rclone печатает ключ между «--->» и «<---End paste». На экран он не выводится.
+ if((($Out -join "`n") -notmatch '(?s)--->\s*(\{.*?\})\s*<---End paste')){throw 'Не нашёл ключ доступа в ответе rclone. Запусти ещё раз.'}
+ $Token=$Matches[1]
+ $B64={param($v)[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($v))}
+ # Всё — через стандартный ввод ssh, в base64: ни в командной строке, ни в
+ # списке процессов на сервере этого нет (как пароль у выгрузки копии ниже).
+ $Payload=@((& $B64 $A),(& $B64 $Token),(& $B64 $ClientId),(& $B64 $ClientSecret))
+ $A=$null; $Token=$null; $ClientSecret=$null; $Out=$null
+ Write-Host 'Передаю доступ на сервер и отправляю первую копию...'
+ $Was=$ErrorActionPreference; $ErrorActionPreference='Continue'
+ try{ $Payload | & ssh @SshOptions $Server 'cd /opt/truethrills && sudo bash server/drive-setup.sh' } finally{ $ErrorActionPreference=$Was }
+ $Payload=$null
+ if($LASTEXITCODE -ne 0){throw 'Подключение не удалось — сообщение сервера выше.'}
+ Write-Host ''
+ Write-Host 'Готово. Каждую ночь сервер сам отправляет зашифрованную копию в папку TrueThrills-Backups на твоём Google Диске.'
+ exit
+}
 # Пароль уходит на сервер только по ssh и только в переменную окружения
 # самой команды: в историю оболочки и в список процессов он не попадает,
 # потому что читается там из стандартного ввода.
-if($Unattended){
- # Пароль автокопии — из файла DPAPI: открыть его может только эта учётная
- # запись Windows на этом компьютере. Без него копия не уезжает вовсе: открытой
- # автоматически она не уйдёт никогда.
- if(-not $PassphraseFile -or -not (Test-Path -LiteralPath $PassphraseFile)){throw 'Автокопия: нет файла с паролем. Запусти TrueThrills-AutoBackup.cmd заново.'}
- $Secure=Get-Content -LiteralPath $PassphraseFile -Raw | ForEach-Object { $_.Trim() } | ConvertTo-SecureString
-}else{
- $Secure=Read-Host -AsSecureString 'Пароль для шифрования копии (пустой — без шифрования, не рекомендуется)'
-}
+$Secure=Read-Host -AsSecureString 'Пароль для шифрования копии (пустой — без шифрования, не рекомендуется)'
 $Pass=[Runtime.InteropServices.Marshal]::PtrToStringAuto(
  [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure))
 if($Pass){
@@ -140,7 +180,6 @@ if($Pass){
  $Encoded=$null
  if($LASTEXITCODE -ne 0){throw 'SSH command failed. See the message above.'}
 }else{
- if($Unattended){throw 'Автокопия без пароля не делается: копия уехала бы открытой.'}
  Write-Warning 'Пароль не задан: копия уедет открытой, а в ней .env и приватные ключи.'
  $Reply=Invoke-Remote 'cd /opt/truethrills && sudo bash server/export-backup.sh'
 }
@@ -172,18 +211,9 @@ $Stamp=Join-Path $BackupDirectory 'LAST-BACKUP.json'
 # сервер без server/offsite-mark.sh копию не портит — только предупреждение.
 try{ Invoke-Remote "cd /opt/truethrills && sudo bash server/offsite-mark.sh '$($Info.sha256)' '$($Info.snapshot)'" | Out-Null }
 catch{ Write-Warning 'Сервер не принял отметку о копии (обнови сервер). Сама копия цела.' }
-# Хранить последние Keep копий (автокопия — 7). Удаляются только копии
-# True Thrills в этой папке, никогда — только что скачанная.
-if($Keep -gt 0){
- Get-ChildItem -LiteralPath $BackupDirectory -File |
-  Where-Object { $_.Name -match '^TrueThrills-[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9-]+Z\.tar\.gz(\.enc)?$' -and $_.FullName -ne $Target } |
-  Sort-Object Name -Descending | Select-Object -Skip ([Math]::Max(0,$Keep-1)) |
-  ForEach-Object { Remove-Item -LiteralPath $_.FullName -Force; Write-Host "Старая копия удалена: $($_.Name)" }
-}
 Write-Host "Проверенная копия сохранена: $Target"
 if($Info.encrypted){
  Write-Host 'Копия зашифрована. Открыть: .\TrueThrills-Restore.ps1 -Archive "<файл>"'
 }else{
  Write-Warning 'Копия НЕ зашифрована: в ней .env и приватные ключи. Задай пароль и повтори выгрузку.'
 }
-if($LogFile){Stop-Transcript | Out-Null}

@@ -147,7 +147,8 @@ beginning, from the stopping point only through "Continue".
 - After 15 December: merge Dependabot's Next.js security update (eight high
   severity fixes announced for that day) once its licence inventory is
   refreshed.
-- Run `tools/windows/TrueThrills-AutoBackup.cmd` once (daily copy to the PC).
+- Connect Google Drive once for the nightly copies: the steps are in
+  `docs/operations/OPERATIONS.md`, "Connecting the Drive".
 - A restore drill on another machine. (The uptime monitor independent of the
   server exists since 13 December: `.github/workflows/uptime.yml`.)
 

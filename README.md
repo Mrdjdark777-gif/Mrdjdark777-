@@ -140,7 +140,8 @@ server/         everything that runs on the server (VPS):
                 prune-*, server-cleanup.sh, data-status.mjs — cleanup and reports;
                 vps-setup.sh, enable-https.sh — first-time server setup
 tools/windows/  the owner's Windows programs: one-click server update,
-                encrypted off-server backup (by hand or daily), opening a backup
+                encrypted backup to the PC, connecting Google Drive for the
+                nightly copy, opening a backup
 tools/dev/      development tools: icons, the licence inventory, APK publishing,
                 the external uptime check
 scripts/        ONLY forwarders from old paths — see below

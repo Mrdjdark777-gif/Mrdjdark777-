@@ -31,8 +31,9 @@ Windows. All content is free; support is voluntary donations only.
    episodes only) → listen with the PC switched off. During the stream itself
    the PC is needed as the sound source.
 6. Download an encrypted backup to the PC (`tools/windows/TrueThrills-Backup.cmd`)
-   and check that it opens (`tools/windows/TrueThrills-Restore.cmd`). Then turn
-   on the daily copy once: `tools/windows/TrueThrills-AutoBackup.cmd`.
+   and check that it opens (`tools/windows/TrueThrills-Restore.cmd`). Then
+   connect Google Drive once for nightly copies:
+   `tools/windows/TrueThrills-GoogleDrive.cmd` (steps in OPERATIONS.md).
 
 ---
 

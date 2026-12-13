@@ -270,46 +270,40 @@ assert.ok(commands >= 6, 'командных файлов нашлось все�
 }
 
 /**
- * Автокопия (13 декабря): TrueThrills-AutoBackup.ps1 и режим -Unattended у
- * TrueThrills-Server.ps1. Здесь то, что PowerShell отсюда не запустить, а
- * ошибиться дорого: копия, уехавшая открытой; ssh, повисший в скрытом окне на
- * вопросе о пароле; задача, созданная раньше, чем проверено, что копия вообще
- * снимается; удаление чужих файлов из папки копий.
+ * Google Диск для ночных копий (13 декабря): -Action Drive в
+ * TrueThrills-Server.ps1. PowerShell отсюда не запустить, а ошибиться дорого:
+ * ключ Google или пароль копии в командной строке ssh (видны в списке
+ * процессов на сервере) или на экране; доступ ко всему Диску вместо файлов
+ * самого приложения; копия на Диск без пароля.
  */
 {
  const server = readFileSync(path.join(folder, 'TrueThrills-Server.ps1'), 'utf8');
- const auto = readFileSync(path.join(folder, 'TrueThrills-AutoBackup.ps1'), 'utf8');
- assert.match(server, /if\(\$Unattended\)\{\$SshOptions\+=@\('-o','BatchMode=yes'\)\}/,
-  'автокопия без BatchMode: вопрос ssh о пароле ключа повиснет в скрытом окне навсегда');
- assert.match(server, /if\(\$Unattended\)\{throw '[^']*без пароля[^']*'\}/,
-  'автокопия без пароля обязана отказываться, а не уезжать открытой');
- assert.match(server, /Get-Content -LiteralPath \$PassphraseFile -Raw \| ForEach-Object \{ \$_\.Trim\(\) \} \| ConvertTo-SecureString\s*$/m,
-  'пароль автокопии читается не из файла DPAPI (ConvertTo-SecureString без ключа)');
- assert.doesNotMatch(server + auto, /AsPlainText|ConvertFrom-SecureString[^\n]*-Key\b|ConvertTo-SecureString[^\n]*-Key\b/,
-  'пароль автокопии должен храниться только под DPAPI этой учётной записи — без открытого текста и без общего ключа');
+ const at = server.indexOf("if($Action -eq 'Drive'){");
+ assert.ok(at > 0, 'в TrueThrills-Server.ps1 нет действия Drive — подключать Google Диск нечем');
+ const drive = server.slice(at, server.indexOf('\n exit\n}\n', server.indexOf("Write-Host 'Готово. Каждую ночь", at)));
+ assert.match(server, /\[ValidateSet\([^)]*'Drive'[^)]*\)\]\[string\]\$Action/, 'действие Drive не разрешено в -Action');
+ assert.match(drive, /& \$Rclone authorize drive \$ClientId \$ClientSecret --drive-scope drive\.file /,
+  'доступ к Диску должен быть узким (drive.file — только файлы этого приложения) и через собственный ключ владельца');
+ assert.match(drive, /try\{ \$Payload \| & ssh @SshOptions \$Server 'cd \/opt\/truethrills && sudo bash server\/drive-setup\.sh' \}/,
+  'ключ Google и пароль копии должны уходить на сервер через стандартный ввод ssh, а не в командной строке');
+ assert.match(drive, /\$Payload=@\(\(& \$B64 \$A\),\(& \$B64 \$Token\),\(& \$B64 \$ClientId\),\(& \$B64 \$ClientSecret\)\)/,
+  'на сервер идут четыре строки в base64 в порядке, который ждёт server/drive-setup.sh: пароль, ключ, Client ID, Client secret');
+ for (const line of drive.split('\n'))
+  if (/Write-(Host|Output|Warning)|^\s*"/.test(line))
+   assert.doesNotMatch(line, /\$(Token|ClientSecret|A|B|Payload|Out)\b/, 'секрет выводится на экран: ' + line.trim());
+ assert.match(drive, /if\(-not \$A\)\{throw/, 'пустой пароль копии должен останавливать подключение');
+ assert.match(drive, /if\(\$A -cne \$B\)\{throw/, 'пароль копии вводится дважды и сверяется с учётом регистра');
+ assert.match(drive, /if\(\$A\.Length -lt 12\)\{throw/, 'короткий пароль копии должен останавливать подключение');
+ assert.match(drive, /\$SecretSecure=Read-Host -AsSecureString 'Client secret'/, 'Client secret вводится скрыто');
+ const cmd = readFileSync(path.join(folder, 'TrueThrills-GoogleDrive.cmd'), 'utf8');
+ assert.match(cmd, /TrueThrills-Server\.ps1" -Action Drive -KeyPath "D:\\True Thrills\\Private SSH - Key\\ssh-key-2026-09-06\.key"/,
+  'TrueThrills-GoogleDrive.cmd должен запускать -Action Drive с ключом SSH владельца');
+ // Ручная копия тоже отмечается на сервере — после сверки, не роняя копию.
  assert.match(server, /try\{ Invoke-Remote "cd \/opt\/truethrills && sudo bash server\/offsite-mark\.sh '\$\(\$Info\.sha256\)' '\$\(\$Info\.snapshot\)'" \| Out-Null \}\s*\ncatch\{/,
-  'отметка о копии на сервере должна ставиться после сверки и не ронять уже скачанную копию');
+  'ручная копия должна отмечаться на сервере после сверки и не ронять уже скачанную копию');
+ assert.ok(server.indexOf('server/offsite-mark.sh') > server.indexOf("throw 'Checksum mismatch"), 'отметка — только после сверки SHA-256');
  assert.match(server, /\$Info\.snapshot -notmatch '\^TrueThrills-\[0-9\]\{4\}-\[0-9\]\{2\}-\[0-9\]\{2\}T\[0-9-\]\+Z\$'/,
   'имя снимка из ответа сервера идёт в команду ssh — его нужно проверять так же строго, как путь');
- const prune = server.slice(server.indexOf('if($Keep -gt 0){'), server.indexOf('Write-Host "Проверенная копия сохранена'));
- assert.match(prune, /\$_\.Name -match '\^TrueThrills-\[0-9\]\{4\}-[^']*\\\.tar\\\.gz\(\\\.enc\)\?\$' -and \$_\.FullName -ne \$Target/,
-  'удалять из папки копий можно только копии True Thrills и никогда — только что скачанную');
- assert.ok(server.indexOf('if($Keep -gt 0){') > server.indexOf("throw 'Checksum mismatch"),
-  'старые копии удаляются только после того, как новая сверена по SHA-256');
- // Установка автокопии.
- assert.match(auto, /\[string\]\$BackupDirectory="\$env:USERPROFILE\\Documents\\TrueThrills-Backups\\Auto"/,
-  'автокопия должна жить в своей папке: иначе удаление старых копий съест копии, снятые вручную');
- assert.match(auto, /if\(-not \$A\)\{throw/, 'автокопия должна отказываться от пустого пароля');
- assert.match(auto, /if\(\$A -cne \$B\)\{throw/, 'пароль автокопии вводится дважды и сверяется с учётом регистра');
- assert.match(auto, /\$First \| ConvertFrom-SecureString \| Set-Content/, 'пароль автокопии сохраняется под DPAPI');
- const first = auto.indexOf('& $Tool -Action Backup -Unattended'), register = auto.indexOf('Register-ScheduledTask');
- assert.ok(first > 0 && register > first, 'задача создаётся только после того, как первая копия снялась на глазах');
- assert.match(auto, /-StartWhenAvailable/, 'пропущенная из-за выключенного компьютера копия должна сниматься при включении');
- assert.match(auto, /-LogonType Interactive/, 'задача без сохранённого пароля Windows — только пока владелец вошёл в систему');
- assert.match(auto, /-Action Backup -Unattended -PassphraseFile "\{1\}"/, 'задача должна запускать выгрузку в режиме автокопии');
- for (const cmd of ['TrueThrills-AutoBackup.cmd', 'TrueThrills-AutoBackup-Off.cmd'])
-  assert.match(readFileSync(path.join(folder, cmd), 'utf8'), /TrueThrills-AutoBackup\.ps1/, cmd + ' не запускает TrueThrills-AutoBackup.ps1');
- assert.match(readFileSync(path.join(folder, 'TrueThrills-AutoBackup-Off.cmd'), 'utf8'), / -Remove\r?$/m, 'выключатель должен вызывать -Remove');
 }
 
 console.log('PASS: все ' + commands + ' командных файла Windows — с концами строк CRLF и без метки, ' +
