@@ -355,6 +355,8 @@ try {
   // серверов выкачивали месячный предел, и звук выключался у всех до 1-го
   // числа. Здесь предел — 10 байт, файл — 6.
   {
+   // Остальная проверка идёт с TRUST_PROXY=true (выставлен в начале) — вернуть как было.
+   const proxyBefore=process.env.TRUST_PROXY;
    process.env.TRUST_PROXY='true';process.env.TRAFFIC_ADDRESS_DAY_GB='0.00000001';
    const fromAddress=(ip,headers={})=>dispatch('audio',{search:'?id='+p.data.id,headers:{'x-real-ip':ip,...headers}});
    r=await fromAddress('203.0.113.20');assert.equal(r.status,200);assert.equal(await r.text(),'abcdef','первый файл отдаётся целиком');
@@ -386,7 +388,7 @@ try {
    assert.equal(cut?.message,'#err.trafficAddress','превысил предел посреди файла — отдача должна оборваться');
    assert.ok(got<10*MB,'оборвано раньше конца файла');
    for(const bad of ['0','-1','много']){process.env.TRAFFIC_ADDRESS_DAY_GB=bad;assert.throws(()=>rateLimit.trafficPerAddressLimit(),/TRAFFIC_ADDRESS_DAY_GB/,bad);}
-   delete process.env.TRAFFIC_ADDRESS_DAY_GB;delete process.env.TRUST_PROXY;
+   delete process.env.TRAFFIC_ADDRESS_DAY_GB;if(proxyBefore===undefined)delete process.env.TRUST_PROXY;else process.env.TRUST_PROXY=proxyBefore;
    for(const locale of ['ru','it','uk','ro'])assert.notEqual(dicts.translate(locale,'err.trafficAddress'),'err.trafficAddress',locale+': нет перевода err.trafficAddress');
   }
 
@@ -706,6 +708,7 @@ try {
 
   // Места по адресу (аудит 13 декабря). Раньше любой скрипт занимал все места
   // и продлевал их, а настоящие слушатели видели «эфир заполнен».
+  const seatProxyBefore=process.env.TRUST_PROXY;
   process.env.TRUST_PROXY='true';process.env.LIVE_LISTENER_LIMIT='50';process.env.LIVE_SEATS_PER_ADDRESS='2';
   const seatFrom=(ip)=>request('live',{action:'join',id:liveRes.data.id,offer:JSON.stringify({type:'offer',sdp:'test'})},false,{'x-real-ip':ip});
   const firstSeat=await seatFrom('203.0.113.7');
@@ -737,7 +740,7 @@ try {
   assert.equal((await seatFrom('192.0.2.50')).status,200,'без TRUST_PROXY заголовку адреса не верим — и не режем по нему');
   assert.equal((await seatFrom('192.0.2.50')).status,200,'без TRUST_PROXY заголовку адреса не верим — и не режем по нему');
   for(const bad of ['0','-1','два']){process.env.LIVE_SEATS_PER_ADDRESS=bad;assert.throws(()=>liveRecording.liveSeatsPerAddress(),/LIVE_SEATS_PER_ADDRESS/,bad);}
-  delete process.env.LIVE_SEATS_PER_ADDRESS;delete process.env.LIVE_LISTENER_LIMIT;delete process.env.TRUST_PROXY;
+  delete process.env.LIVE_SEATS_PER_ADDRESS;delete process.env.LIVE_LISTENER_LIMIT;if(seatProxyBefore===undefined)delete process.env.TRUST_PROXY;else process.env.TRUST_PROXY=seatProxyBefore;
   for(const locale of ['ru','it','uk','ro'])for(const k of ['err.liveAddressFull','err.liveJoinLimited'])assert.notEqual(dicts.translate(locale,k),k,locale+': нет перевода '+k);
 
   // Сорвавшаяся запись эфира — не публикация (аудит 13 декабря): её звук
@@ -953,7 +956,7 @@ try {
    }
    // Повторная регистрация того же телефона Google не спрашивает.
    validated.length=0;
-   assert.equal((await request('notifications',{action:'subscribe',kind:'fcm',token:fcmToken,preferences:5,locale:'it'},false,{'x-push-token':fcmSub.data.token})).status,200);
+   assert.equal((await request('notifications',{action:'subscribe',kind:'fcm',token:fcmToken,preferences:7,locale:'it'},false,{'x-push-token':fcmSub.data.token})).status,200);
    assert.deepEqual(validated,[],'уже зарегистрированный токен второй раз не проверяется');
    const post=await request('library',{kind:'story',title:'FCM story',body:'Body',published:true});assert.equal(post.status,200);
    await request('library',{action:'visibility',id:post.data.id,published:true});await push.flushPush();
