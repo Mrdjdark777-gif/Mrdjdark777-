@@ -895,7 +895,6 @@ try {
   process.env.FIREBASE_SERVICE_ACCOUNT_FILE=saFile;
   assert.equal((await request('notifications',{action:'subscribe',kind:'fcm',token:'short',preferences:7},false)).status,400);
   const fcmToken='a'.repeat(152);
-  const fcmSub=await request('notifications',{action:'subscribe',kind:'fcm',token:fcmToken,preferences:7,locale:'it'},false);assert.equal(fcmSub.status,200);
   let fcmBody=null,fcmSendStatus=200;
   globalThis.fetch=async(url,init)=>{
    const u=new URL(url);
@@ -906,10 +905,41 @@ try {
    }
    assert.equal(u.href,'https://fcm.googleapis.com/v1/projects/true-thrills/messages:send');
    assert.equal(init.headers.authorization,'Bearer test-fcm-access');
-   fcmBody=JSON.parse(init.body);
+   const sentBody=JSON.parse(init.body);
+   // Проверка нового токена (аудит 13 декабря): validate_only, на телефон
+   // ничего не уходит. Выдуманный токен Google не знает.
+   if(sentBody.validate_only){
+    validated.push(sentBody.message.token);
+    if(sentBody.message.token.startsWith('fake'))return Response.json({error:{code:400,message:'The registration token is not a valid FCM registration token',status:'INVALID_ARGUMENT'}},{status:400});
+    if(sentBody.message.token.startsWith('gone'))return Response.json({error:{code:404,status:'NOT_FOUND',details:[{errorCode:'UNREGISTERED'}]}},{status:404});
+    if(sentBody.message.token.startsWith('flaky'))return new Response('busy',{status:503});
+    if(sentBody.message.token.startsWith('odd'))return Response.json({error:{code:400,message:'Invalid JSON payload received.',status:'INVALID_ARGUMENT'}},{status:400});
+    return Response.json({name:'projects/true-thrills/messages/fake_message_id'});
+   }
+   fcmBody=sentBody;
    return new Response(null,{status:fcmSendStatus});
   };
+  const validated=[];
   try{
+   const fcmSub=await request('notifications',{action:'subscribe',kind:'fcm',token:fcmToken,preferences:7,locale:'it'},false);assert.equal(fcmSub.status,200);
+   assert.deepEqual(validated,[fcmToken],'новый токен телефона должен проверяться у Google');
+   // Выдуманные токены (аудит 13 декабря) — отказ; занять ими предел устройств нельзя.
+   for(const fake of ['fake'+'x'.repeat(148),'gone'+'y'.repeat(148)]){
+    const refused=await request('notifications',{action:'subscribe',kind:'fcm',token:fake,preferences:7},false);
+    assert.equal(refused.status,400,'токен, которого Google не знает, не регистрируется: '+fake.slice(0,4));
+    assert.equal(refused.data.error,'#err.badToken');
+    assert.ok(!getDb().$client.prepare('SELECT 1 FROM push_subscriptions WHERE id=?').get(push.tokenHash(fake)),'выдуманный токен не должен попасть в базу');
+   }
+   // Сбой у Google или непонятный ответ — не повод отрезать нового слушателя.
+   for(const token of ['flaky'+'z'.repeat(147),'odd'+'w'.repeat(149)]){
+    const kept=await request('notifications',{action:'subscribe',kind:'fcm',token,preferences:7},false);
+    assert.equal(kept.status,200,'Google не ответил ясно — регистрация проходит: '+token.slice(0,5));
+    getDb().$client.prepare('DELETE FROM push_subscriptions WHERE id=?').run(kept.data.id);
+   }
+   // Повторная регистрация того же телефона Google не спрашивает.
+   validated.length=0;
+   assert.equal((await request('notifications',{action:'subscribe',kind:'fcm',token:fcmToken,preferences:5,locale:'it'},false,{'x-push-token':fcmSub.data.token})).status,200);
+   assert.deepEqual(validated,[],'уже зарегистрированный токен второй раз не проверяется');
    const post=await request('library',{kind:'story',title:'FCM story',body:'Body',published:true});assert.equal(post.status,200);
    await request('library',{action:'visibility',id:post.data.id,published:true});await push.flushPush();
    assert.equal(fcmBody.message.token,fcmToken);assert.equal(fcmBody.message.data.body,'FCM story');assert.equal(fcmBody.message.data.tag.startsWith('post:'),true);

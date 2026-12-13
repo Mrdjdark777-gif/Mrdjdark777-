@@ -51,6 +51,32 @@ export async function sendFcmNotice(token:string,notice:RenderedNotice,ttl=120){
   signal:AbortSignal.timeout(5000),
  });
 }
+/**
+ * Настоящий ли токен FCM (аудит 13 декабря, п. 6).
+ *
+ * Раньше сервер проверял только вид токена, и любой мог зарегистрировать
+ * тысячу выдуманных «телефонов» — весь предел устройств, после чего настоящие
+ * слушатели не могли подписаться. Теперь новый токен показывается Google:
+ * validate_only — проверка без отправки, на телефон ничего не приходит.
+ *
+ * 'invalid' — Google такого токена не знает: 404 UNREGISTERED или 400 с
+ * упоминанием регистрационного токена. 'unknown' — проверить не вышло (нет
+ * ключа Firebase, сеть, сбой Google, 400 по другой причине): регистрацию это
+ * не ломает, иначе сбой у Google отрезал бы новых слушателей.
+ */
+export async function verifyFcmToken(token:string):Promise<'ok'|'invalid'|'unknown'>{
+ const account=loadServiceAccount();if(!account)return 'unknown';
+ try{
+  const access=await fcmAccessToken();
+  const r=await fetch(`https://fcm.googleapis.com/v1/projects/${account.project_id}/messages:send`,{
+   method:'POST',headers:{authorization:`Bearer ${access}`,'content-type':'application/json'},
+   body:JSON.stringify({validate_only:true,message:{token,data:{check:'1'}}}),signal:AbortSignal.timeout(5000)});
+  if(r.ok){await r.body?.cancel();return 'ok';}
+  if(r.status===404){await r.body?.cancel();return 'invalid';}
+  if(r.status===400){const text=await r.text().catch(()=>'');return /registration token|UNREGISTERED/i.test(text)?'invalid':'unknown';}
+  await r.body?.cancel();return 'unknown';
+ }catch{return 'unknown';}
+}
 export function validateSubscription(value:unknown):PushSubscription{
  const s=value as PushSubscription;if(!s||typeof s.endpoint!=='string'||s.endpoint.length>2048)throw new Error('#err.badSubscription');const u=new URL(s.endpoint);
  if(u.protocol!=='https:'||u.port||u.username||u.password||u.hash||!['fcm.googleapis.com','updates.push.services.mozilla.com'].includes(u.hostname))throw new Error('#err.pushUnsupported');
