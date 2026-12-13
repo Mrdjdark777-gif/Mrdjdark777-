@@ -3,6 +3,7 @@ import {statfs,mkdir,writeFile,readdir,stat,readFile,rm} from 'node:fs/promises'
 import tls from 'node:tls';
 import {account,human,transmittedBytes} from './traffic.mjs';
 import {notify} from './notify.mjs';
+import {authAlerts} from './auth-alerts.mjs';
 const issues=[],base=new URL(process.env.PUBLIC_SITE_URL||'https://truethrills.com');
 try{const r=await fetch(new URL('/api/health',base),{signal:AbortSignal.timeout(10000),redirect:'error'});if(!r.ok||!(await r.json()).ok)issues.push('Application health check failed');}catch{issues.push('Application unreachable');}
 try{const fs=await statfs(process.env.STORAGE_DIR||'data');if(fs.bavail*fs.bsize<1024**3)issues.push('Less than 1 GiB free disk');}catch{issues.push('Cannot check disk');}
@@ -44,4 +45,16 @@ if((changed&&issues.length)||recovered||hourly||notices.length){
  if(!failed.length)await writeFile('data/operations/last-alert.json',JSON.stringify({signature,at:Date.now()}),{mode:0o600});
  else console.error('Alert delivery failed: '+failed.join(', '));
 }
+// Входы в студию (аудит 13 декабря): каждый успешный вход и волна неудачных —
+// отдельным сообщением. Состояние сохраняется только после доставки.
+try{
+ let events=null;try{events=JSON.parse(await readFile('data/operations/auth-events.json','utf8'));}catch{}
+ if(events){
+  let seen={};try{seen=JSON.parse(await readFile('data/operations/auth-alert.json','utf8'));}catch{}
+  const r=authAlerts(events,seen,{timeZone:process.env.OWNER_TIME_ZONE||'Europe/Rome'});
+  const failed=r.messages.length?await notify('True Thrills\n'+r.messages.join('\n'),report):[];
+  if(!failed.length)await writeFile('data/operations/auth-alert.json',JSON.stringify(r.state),{mode:0o600});
+  else console.error('Sign-in alert delivery failed: '+failed.join(', '));
+ }
+}catch(e){console.error('Sign-in alerts: '+(e?.message||e));}
 console.log(JSON.stringify(report));process.exitCode=issues.length?1:0;

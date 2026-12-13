@@ -110,6 +110,19 @@ try {
   for(let i=0;i<10;i++)assert.equal((await request('login',{password:'wrong'},false,{'x-real-ip':'192.0.2.1'})).status,400);
   const limited=await request('login',{password:'test-password'},false,{'x-real-ip':'192.0.2.1'});assert.equal(limited.status,429);assert.ok(Number(limited.headers.get('retry-after'))>0);
   assert.equal((await request('login',{password:'test-password'},false,{'x-real-ip':'192.0.2.2'})).status,200);
+  // Входы и неудачи идут в счёт для сигналов владельцу (аудит 13 декабря, п. 7):
+  // десять неудач с 192.0.2.1 и один вход с 192.0.2.2 выше. Адресов в файле нет.
+  {
+   const {readFileSync}=await import('node:fs');
+   const eventsFile=path.join(process.env.TT_OPERATIONS_DIR,'auth-events.json');
+   const events=JSON.parse(readFileSync(eventsFile,'utf8'));
+   assert.equal(events.logins,1,'успешный вход должен попасть в счёт');
+   assert.ok(events.lastLogin>Date.now()-60000,'время последнего входа');
+   assert.equal(Object.values(events.failures).reduce((a,b)=>a+b,0),10,'десять неудачных паролей — десять неудач; отказ по пределу попыток паролем не был');
+   assert.doesNotMatch(readFileSync(eventsFile,'utf8'),/192\.0\.2|test-password|wrong/,'в файле событий не должно быть ни адресов, ни паролей');
+   const {authAlerts}=await import(pathToFileURL(path.join(root,'server/auth-alerts.mjs')).href);
+   assert.equal(authAlerts(events,{logins:0}).messages.length,1,'монитор должен увидеть этот вход как новый');
+  }
   getDb().$client.prepare('DELETE FROM rate_limits').run();
 
   assert.equal((await request('library', undefined, false)).data.needsSetup, true);

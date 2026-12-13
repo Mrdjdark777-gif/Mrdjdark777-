@@ -1,6 +1,7 @@
 import {consumeLoginAttempt,resetLoginAttempts} from '@/lib/rate-limit';
 import { clearSessionCookie, createSessionCookie, revokeAllSessions, verifyPassword } from '@/lib/auth';
 import { BODY_SMALL, failure, originCheck, readJson, requireOwner, result } from '@/lib/server';
+import { noteSignIn } from '@/lib/auth-events';
 
 export async function POST(req: Request) {
   try {
@@ -19,7 +20,10 @@ export async function POST(req: Request) {
     }
     const retry=consumeLoginAttempt(req);if(retry)return result({error:'#err.loginLimited'},429,{'Retry-After':String(retry)});
     const password = String(d.password ?? '');
-    if (!password || !verifyPassword(password)) throw new Error('#err.badPassword');
+    // Каждый вход и каждая неудача идут в счёт для сигналов владельцу в
+    // Telegram (аудит 13 декабря): чужой вход и подбор пароля видны сразу.
+    if (!password || !verifyPassword(password)) { noteSignIn(false); throw new Error('#err.badPassword'); }
+    noteSignIn(true);
     resetLoginAttempts(req);
     return result({ ok: true }, 200, { 'Set-Cookie': createSessionCookie(req) });
   } catch (e) {
