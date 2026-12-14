@@ -141,7 +141,7 @@ server/         everything that runs on the server (VPS):
                 vps-setup.sh, enable-https.sh — first-time server setup
 tools/windows/  the owner's Windows programs: one-click server update,
                 encrypted backup to the PC, connecting Google Drive for the
-                nightly copy, opening a backup
+                nightly copy, connecting Telegram alerts, opening a backup
 tools/dev/      development tools: icons, the licence inventory, APK publishing,
                 the external uptime check
 scripts/        ONLY forwarders from old paths — see below

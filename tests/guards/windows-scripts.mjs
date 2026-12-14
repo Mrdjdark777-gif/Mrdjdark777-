@@ -215,6 +215,15 @@ for (const dir of ['tools/windows', 'scripts']) {
   assert.equal(bare.length, 0,
    where + ' — строки с одним LF без CR (строка ' + (bare.length ? line(bare[0]) : 0) +
    '): cmd.exe разорвёт кириллицу и выполнит обрывки слов как команды');
+  // Кириллица в окне cmd читаема только в кодовой странице UTF-8: без
+  // «chcp 65001» до первой русской строки окно покажет кракозябры (14 декабря).
+  const text = bytes.toString('utf8');
+  const firstCyrillic = text.search(/[\u0400-\u04ff]/);
+  if (firstCyrillic >= 0) {
+   const chcp = text.search(/^chcp 65001\b/mi);
+   assert.ok(chcp >= 0 && chcp < firstCyrillic,
+    where + ' выводит русский текст, но «chcp 65001» не стоит перед ним: в окне будут кракозябры');
+  }
  }
 }
 assert.ok(commands >= 6, 'командных файлов нашлось всего ' + commands + ' — проверка смотрит не туда');

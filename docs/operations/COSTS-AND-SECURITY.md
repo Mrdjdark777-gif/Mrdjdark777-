@@ -184,8 +184,11 @@ doing on a free account too.
 $k='D:\True Thrills\Private SSH - Key\ssh-key-2026-09-06.key'; $s=Read-Host -AsSecureString 'Bot token'; $t=[Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)); $t | ssh -i $k ubuntu@129.152.8.230 'cd /opt/truethrills && sudo node server/set-telegram.mjs'
 ```
 
-In the current copy of the programs,
-`tools/windows/TrueThrills-Server.ps1 -Action Telegram` does the same.
+In the current copy of the programs the button
+`tools/windows/TrueThrills-Telegram.cmd` does the same with a double click
+(it runs `TrueThrills-Server.ps1 -Action Telegram`). Not done yet as of
+14 December: until it is, every server alert (failures, studio sign-ins, the
+3-day off-server reminder) goes nowhere.
 
 Paste the token — the server finds your chat itself and sends a test message.
 
