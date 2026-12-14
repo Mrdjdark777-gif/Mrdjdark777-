@@ -139,6 +139,8 @@ Where each one must live:
 | server `.env`, Firebase key | on the server only | the server does not work without them; closed by permissions, encrypted in exported copies |
 | SSH key (`D:\True Thrills\Private SSH - Key\…`) | on the owner's PC only, plus a copy on a USB stick | it is the way into the server |
 | APK signing key (`.jks`) and its passwords | on the owner's PC only, plus a copy on a USB stick | lose it and you cannot update the app; have it stolen and someone can release a fake under your name |
+| backup password | the owner's password manager; on the server in `/var/lib/truethrills-drive` (root only) for the nightly Drive copies | forget it and no copy opens |
+| Google Drive app key (Client ID and secret) | `D:\True Thrills\Private SSH - Key\Google Drive backup key - Client ID and Client secret.txt`; on the server in `/var/lib/truethrills-drive` | needed only to reconnect the Drive; if it leaks, delete the client in Google Cloud and create a new one |
 
 What to do on the PC (once):
 
@@ -227,3 +229,17 @@ program that reads `D:\True Thrills\Private SSH - Key` gets the server.
    documents and empty the Recycle Bin.
 3. BitLocker or VeraCrypt for drive D: (see Keys above) — then a stolen or
    lost PC does not give out the key.
+
+### 6. Google and Oracle: two-step sign-in (14 December)
+
+The Google account thrillstrue@gmail.com now holds the encrypted server copies
+and the Google Cloud project; the Oracle account can delete the server itself.
+
+1. **Google:** myaccount.google.com → Security → **2-Step Verification** → on;
+   add a passkey or an authenticator app. Save the backup codes in the password
+   manager.
+2. **Oracle Cloud:** the profile in the top right → your user → security
+   settings → **multi-factor authentication** → enable with an authenticator
+   app. Oracle renames menu items; if you cannot find it, send a screenshot.
+3. The Google Cloud project needs no billing account: ignore the "Start your
+   Free Trial" banner, it asks for a card.
