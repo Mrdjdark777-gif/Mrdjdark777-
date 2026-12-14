@@ -96,6 +96,15 @@ reach, so take one by hand now and then (say, monthly).
 The log: `sudo journalctl -u truethrills-drive -n 50`. Run it now:
 `sudo systemctl start truethrills-drive`.
 
+**State on 14 December 2026:** connected. Google Cloud project "True Thrills
+Backup" (`true-thrills-backup`), OAuth client "True Thrills Server" (Desktop
+app), scope `drive.file` only, app published "In production", account
+thrillstrue@gmail.com. The first copy reached the Drive the same evening. The
+client ID and secret are in
+`D:\True Thrills\Private SSH - Key\Google Drive backup key - Client ID and Client secret.txt`;
+`rclone.exe` 1.76.1 (checked against the official SHA256SUMS) lies in the PC
+copy's `tools\windows`.
+
 #### Connecting the Drive (the owner, once, about 15 minutes)
 
 Google is switching off rclone's shared app key in 2026, so the owner needs his
@@ -112,13 +121,17 @@ Google's own page.
    `…/auth/drive.file` ("only the specific files you use with this app") →
    Update → Save. Nothing else.
 5. Audience → **Publish app** → Confirm. In "Testing" Google cuts the access
-   every week. If the button is grey, fill in Branding: home page
-   `https://truethrills.com`, privacy policy `https://truethrills.com/privacy`.
+   every week. The button stays grey until Branding is filled in: home page
+   `https://truethrills.com`, privacy policy `https://truethrills.com/privacy`,
+   terms `https://truethrills.com/rules`, authorized domain `truethrills.com`
+   → Save. No logo: a logo would require Google's verification.
 6. Clients → Create client → type **Desktop app** → Create. Save the Client ID
    and Client secret in the password manager.
 7. Download rclone from <https://rclone.org/downloads/> (Windows, Intel/AMD —
    64 Bit), unpack it and put `rclone.exe` next to
-   `TrueThrills-GoogleDrive.cmd`.
+   `TrueThrills-GoogleDrive.cmd`. On the owner's PC `.zip` files open in
+   WinRAR, so File Explorer's "Extract all" is greyed out: open the archive in
+   WinRAR and use "Extract To".
 8. After the server update, double click `tools\windows\TrueThrills-GoogleDrive.cmd`:
    Client ID, Client secret, the copy password twice (**the same** as for the
    manual copy), then Google opens in the browser. Sign in and allow. The

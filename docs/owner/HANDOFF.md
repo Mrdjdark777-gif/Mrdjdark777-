@@ -1,6 +1,6 @@
 # Handoff: continue from the same point
 
-Updated on 12 December 2026. The last commit on `design/six-screens` is in
+Updated on 14 December 2026. The last commit on `design/six-screens` is in
 `git log`; read this file before any work.
 
 This file is for a new AI session (Claude Code or another assistant). After it,
@@ -51,7 +51,7 @@ True Thrills is his own channel of stories, audio, video and live streams.
   merged branches are deleted automatically. The owner approves merges.
 - Every push and pull request runs Web checks on GitHub (`web-checks.yml`,
   about 20 minutes): lint, `npm test`, browser checks, the screen-design sweep
-  and the reader/player/home regressions. All green as of 12 December 2026.
+  and the reader/player/home regressions. All green as of 14 December 2026.
 - Dependabot is on (alerts, malware alerts, grouped security updates). Its pull
   requests change `package-lock.json` and therefore always fail
   `tests/guards/licenses.mjs` until
@@ -74,19 +74,42 @@ Set-ExecutionPolicy -Scope Process Bypass -Force; $f=$null; foreach($r in 'D:\',
 
 - Success is the line «Сборка совпадает с кодом: <7 characters of the commit>»
   ("Build matches the code").
-- His program copy on the PC (`D:\True Thrills\App\Source Code - c2fedd5`) is
-  older than the code (2 October). It reaches the server through
-  `scripts/update-safe.sh`, `scripts/backup-data.mjs`,
-  `scripts/verify-backup.mjs` and `scripts/export-backup.sh`, so the forwarders
-  in `scripts/` must not be touched. The three backup fixes of 11 December are
-  applied both in that copy and in the code.
+- His program copy on the PC is `D:\True Thrills\App\Source Code - 860c2f0`
+  (unpacked 14 December: the code that runs on the server; documentation-only
+  commits after it are copied into it as well). He runs the buttons from its
+  `tools\windows`. `rclone.exe` 1.76.1 lies next to them for reconnecting
+  Google Drive; it is not in the repository. The older copy `c2fedd5` was
+  deleted on 14 December. The forwarders in `scripts/` stay: server timers
+  installed by older updates may still call them.
 
 ## Current state
 
-- The last **confirmed** server update was `2c035df` (14 October). Check what
+- The server runs `860c2f0`, confirmed on 14 December: the update window said
+  «Сборка совпадает с кодом: 860c2f0», `/api/health` shows build `860c2f0`,
+  migrations up to 0012 are applied and the log listed every protection as on.
+  Later commits that change only documents need no server update. Check what
   runs now with `tt-status`, the Status action of `TrueThrills-Server.ps1`, or
-  `https://truethrills.com/api/health`. Everything newer has to be deployed with
-  the update command.
+  `https://truethrills.com/api/health`.
+- 14 December: Google Drive is connected for the nightly encrypted copies
+  (Google Cloud project "True Thrills Backup", `true-thrills-backup`; OAuth
+  client "True Thrills Server", Desktop app, scope `drive.file` only, app
+  published "In production"). The first copy is in the Drive folder
+  `TrueThrills-Backups`. The client ID and secret are in
+  `D:\True Thrills\Private SSH - Key\Google Drive backup key - Client ID and
+  Client secret.txt` on his PC; the backup password is in the same folder.
+- 13 December, merged (pull requests #16–#20):
+  - documentation in English; `TRUST_PROXY` so that per-address limits see
+    real visitor addresses behind nginx;
+  - the privacy policy in English (`/privacy?lang=en`) and the Galaxy Store
+    preparation (`docs/operations/GALAXY-STORE.md`);
+  - the security audit fixes (live seats and traffic per address, Telegram on
+    every studio sign-in, CSP, the studio's navigation check, the signing key
+    behind the `android-release` environment) — see
+    `docs/operations/COSTS-AND-SECURITY.md`;
+  - the nightly copy to Google Drive (`server/drive-backup.sh`), the 3-day
+    off-server reminder and the external uptime check every 15 minutes
+    (`.github/workflows/uptime.yml`); the privacy policy names Google Drive as
+    the store of the encrypted copies.
 - 11 December: the owner filled in the data controller in the studio and
   exported an encrypted backup; it decrypted fully on his PC with the restore
   program.
@@ -142,15 +165,20 @@ beginning, from the stopping point only through "Continue".
 ## What is left
 
 **For the owner:**
-- Update the server to the latest commit and look at the reader with his story,
-  the live page and the background.
-- After 15 December: merge Dependabot's Next.js security update (eight high
-  severity fixes announced for that day) once its licence inventory is
-  refreshed.
-- Connect Google Drive once for the nightly copies: the steps are in
-  `docs/operations/OPERATIONS.md`, "Connecting the Drive".
-- A restore drill on another machine. (The uptime monitor independent of the
-  server exists since 13 December: `.github/workflows/uptime.yml`.)
+- On 15 December: check that the Drive folder `TrueThrills-Backups` holds a
+  second copy (the first nightly run at 05:00).
+- Install the studio 0.9.4 (the navigation fix from the audit is only there)
+  and the Android app 0.9.4 from `https://truethrills.com/app/TrueThrills-0.9.4.apk`.
+- The security steps in `docs/operations/COSTS-AND-SECURITY.md`, "What the
+  owner does by hand": two-step sign-in for Google and Oracle, the GitHub
+  environment and ruleset, the passwords into a password manager, BitLocker,
+  a password on the SSH key.
+- A restore drill: download a copy from Google Drive and open it with
+  `tools/windows/TrueThrills-Restore.cmd`.
+- Galaxy Store: register in Seller Portal and take the phone screenshots
+  (`docs/operations/GALAXY-STORE.md`).
+- After 15 December: merge Dependabot's Next.js security update once its
+  licence inventory is refreshed.
 
 **Next in the redesign:** the expanded player with a queue (round 2 of the
 package) — the owner has not started it.

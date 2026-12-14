@@ -30,10 +30,12 @@ Windows. All content is free; support is voluntary donations only.
    recording in the live archive (it must not appear in "Listen", which holds
    episodes only) → listen with the PC switched off. During the stream itself
    the PC is needed as the sound source.
-6. Download an encrypted backup to the PC (`tools/windows/TrueThrills-Backup.cmd`)
-   and check that it opens (`tools/windows/TrueThrills-Restore.cmd`). Then
-   connect Google Drive once for nightly copies:
-   `tools/windows/TrueThrills-GoogleDrive.cmd` (steps in OPERATIONS.md).
+6. Backups: every night the server sends an encrypted copy to Google Drive by
+   itself (connected on 14 December; to reconnect,
+   `tools/windows/TrueThrills-GoogleDrive.cmd`, steps in OPERATIONS.md). Now
+   and then download a copy to the PC (`tools/windows/TrueThrills-Backup.cmd`)
+   and check that it opens (`tools/windows/TrueThrills-Restore.cmd`): only a
+   copy that opens is a backup.
 
 ---
 
@@ -65,7 +67,7 @@ Directories:
 
 - `app/`, `components/`, `hooks/`, `lib/` — the site and web app (Next.js 16,
   React 19, TypeScript);
-- `db/`, `drizzle/` — the SQLite schema and migrations (latest 0011);
+- `db/`, `drizzle/` — the SQLite schema and migrations (latest 0012);
 - `android/` — the listener app: Java, WebView, Media3, Firebase;
 - `desktop/` — the author studio: C++ and WebView2;
 - `server/` — server maintenance: update with rollback, verified backups,
