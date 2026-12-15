@@ -186,9 +186,9 @@ $k='D:\True Thrills\Private SSH - Key\ssh-key-2026-09-06.key'; $s=Read-Host -AsS
 
 In the current copy of the programs the button
 `tools/windows/TrueThrills-Telegram.cmd` does the same with a double click
-(it runs `TrueThrills-Server.ps1 -Action Telegram`). Not done yet as of
-14 December: until it is, every server alert (failures, studio sign-ins, the
-3-day off-server reminder) goes nowhere.
+(it runs `TrueThrills-Server.ps1 -Action Telegram`). Connected on 15 December
+2026: the bot "True Thrills Server"; the test message arrived. Run it again
+only to change the bot.
 
 Paste the token — the server finds your chat itself and sends a test message.
 
