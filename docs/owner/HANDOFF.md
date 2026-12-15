@@ -99,7 +99,10 @@ Set-ExecutionPolicy -Scope Process Bypass -Force; $f=$null; foreach($r in 'D:\',
   Client secret.txt` on his PC; the backup password is in the same folder.
 - 15 December: Telegram alerts connected (bot "True Thrills Server", test
   message delivered) with `tools/windows/TrueThrills-Telegram.cmd`. The Android
-  signing key exists only in GitHub Secrets — no copy anywhere else yet.
+  signing key was exported once from GitHub Secrets (encrypted with the backup
+  password, sent to the owner's Telegram) and saved in `Private SSH - Key` on
+  his PC; he opened it with `TrueThrills-Restore.cmd`. The export workflow and
+  its temporary secrets were removed the same day.
 - 13 December, merged (pull requests #16–#20):
   - documentation in English; `TRUST_PROXY` so that per-address limits see
     real visitor addresses behind nginx;
