@@ -97,6 +97,9 @@ Set-ExecutionPolicy -Scope Process Bypass -Force; $f=$null; foreach($r in 'D:\',
   `TrueThrills-Backups`. The client ID and secret are in
   `D:\True Thrills\Private SSH - Key\Google Drive backup key - Client ID and
   Client secret.txt` on his PC; the backup password is in the same folder.
+- 15 December: Telegram alerts connected (bot "True Thrills Server", test
+  message delivered) with `tools/windows/TrueThrills-Telegram.cmd`. The Android
+  signing key exists only in GitHub Secrets — no copy anywhere else yet.
 - 13 December, merged (pull requests #16–#20):
   - documentation in English; `TRUST_PROXY` so that per-address limits see
     real visitor addresses behind nginx;
