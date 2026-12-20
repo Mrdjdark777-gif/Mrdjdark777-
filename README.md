@@ -216,8 +216,8 @@ with its full history to its own private repository
 ## Security and secrets
 
 The SSH key, the server `.env`, `firebase-service-account.json` and the APK
-signing key are never in the repository, in archives or in conversations; they
-stay with the owner, on the server and in GitHub Secrets. Checked across every
+signing key are never in the repository, in archives or in conversations;
+where they are kept is not written anywhere in the repository. Checked across every
 branch and every version of every file on 12 December 2026. Server hardening and
 costs: [docs/operations/COSTS-AND-SECURITY.md](docs/operations/COSTS-AND-SECURITY.md).
 

@@ -24,7 +24,7 @@ Windows. All content is free; support is voluntary donations only.
 3. The APK and EXE are built by GitHub Actions by themselves when `android/` or
    `desktop/` changes on `design/six-screens`; by hand: Actions → Build Android
    APK or Build Windows EXE → Run workflow, branch `design/six-screens`. The
-   APK signing key stays the same (it is in GitHub Secrets).
+   APK signing key stays the same.
 4. In the author settings, set your own HTTPS donation link; the support button
    appears in the listener's header and on the live screen.
 5. Check a live stream end to end: go live → end the stream → the finished

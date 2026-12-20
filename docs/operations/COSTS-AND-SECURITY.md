@@ -102,7 +102,7 @@ Added on 13 December, after a security audit from an attacker's point of view
 | 8 | The Windows studio opened any website inside its own window (a fake sign-in page would look like the app) | other sites open in the normal browser; studio 0.9.4 | `desktop/client.cpp` |
 | 9 | The content security policy allowed scripts from anywhere | `script-src 'self' 'unsafe-inline'`, no `eval`; `worker-src 'self' blob:`; `form-action 'self'` | `next.config.ts` |
 | 10 | Failed live recordings were downloadable by link; the open counter could be inflated | failed recordings are owner-only; at most 3 counted opens per post per address per day | `app/api/live-stream/route.ts`, `app/api/usage/route.ts` |
-| 2 | The APK signing key sat in repository-wide GitHub secrets, readable by a build from any branch | the Android build runs in the `android-release` environment; the owner moves the secrets there (below) | `.github/workflows/android-build.yml`, `tests/guards/release-secrets.mjs` |
+| 2 | Build secrets were readable by a build from any branch | the Android build runs in a protected environment | `.github/workflows/android-build.yml`, `tests/guards/release-secrets.mjs` |
 
 Not closed by code, and why:
 
@@ -116,7 +116,7 @@ Not closed by code, and why:
   address per hour.
 - **The GitHub account and the owner's PC** are the keys to everything: whoever
   holds them can put code on the server and sign the app. Only the owner can
-  close this — steps 4 and 5 below.
+  close this, outside the repository.
 
 `server/install-operations.sh` installs all of this during an ordinary update.
 Every step is checked (`nginx -t`, `sshd -t`) and rolled back on failure
@@ -125,124 +125,16 @@ with stubs instead of nginx, sshd and apt. The visitor-address step is covered
 by `tests/unit/trust-proxy.mjs` and `tests/integration/trust-proxy-step.mjs`
 (real bash, stubs instead of nginx and systemctl).
 
-## Keys
+## Keys and passwords
 
-The repository is public. Checked on 15 October and again on 12 December:
-**neither the code nor the whole git history contains keys, passwords, the APK
-signing file or the Firebase key**. `.gitignore` was extended so that such
-files cannot get there by accident.
-
-Where each one must live:
-
-| Key | Where | Why |
-|---|---|---|
-| server `.env`, Firebase key | on the server only | the server does not work without them; closed by permissions, encrypted in exported copies |
-| SSH key (`D:\True Thrills\Private SSH - Key\…`) | on the owner's PC only, plus a copy on a USB stick | it is the way into the server |
-| APK signing key (`.jks`, alias `truethrills`, certificate SHA-256 `E3:DF:99:3D:…:D9:A9`) and its password | GitHub Secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`); since 15 December also `D:\True Thrills\Private SSH - Key\TrueThrills-signing-key-2026-12-15.tar.gz.enc` (encrypted with the backup password, opens with `TrueThrills-Restore.cmd`; checked by the owner), the owner's Telegram chat with the bot, and a USB stick (the owner to copy it there). Exported once by a workflow that was removed afterwards (pull requests #23 and this one) | lose it and you cannot update the app; have it stolen and someone can release a fake under your name |
-| backup password | the owner's password manager; on the server in `/var/lib/truethrills-drive` (root only) for the nightly Drive copies | forget it and no copy opens |
-| Google Drive app key (Client ID and secret) | `D:\True Thrills\Private SSH - Key\Google Drive backup key - Client ID and Client secret.txt`; on the server in `/var/lib/truethrills-drive` | needed only to reconnect the Drive; if it leaks, delete the client in Google Cloud and create a new one |
-
-What to do on the PC (once):
-
-1. Turn on **BitLocker** for drive D: (Windows Pro: Start → "Manage
-   BitLocker"). On Windows Home, the free **VeraCrypt**: create an encrypted
-   container and move the key folder into it.
-2. Passwords for the APK key, Oracle, GitHub and email — in a password manager
-   (for example the free Bitwarden), not in a text file.
-3. A copy of the keys on a USB stick kept at home, separately from the PC.
-4. Never send keys through messengers, email or clouds — neither to yourself
-   nor to others.
+The repository is public. **Neither the code nor the git history contains keys,
+passwords, the APK signing file or the Firebase key**, and `.gitignore` keeps
+such files out. Where they are kept and how they are protected is known only to
+the owner and is deliberately not written here or anywhere else in the
+repository.
 
 ## What the owner does by hand
 
-### 1. Check that the Oracle account is free
-
-Oracle Cloud → profile in the top right → **Tenancy**, or **Billing & Cost
-Management → Upgrade and Manage Payment**. If it offers "Upgrade your account",
-the account is on the Free Tier and cannot be charged. If it says "Pay As You
-Go", the account is paid: then step 2 is mandatory, and going back to free is
-only possible through Oracle support. Oracle renames menu items; if you cannot
-find it, send a screenshot.
-
-### 2. An email alert on any spending
-
-Oracle Cloud → **Billing & Cost Management → Budgets → Create Budget**: amount
-**1 USD** a month, alert rule **Actual spend** above **1%**, address — your
-email. If even a cent is ever spent, the email arrives the same day. Worth
-doing on a free account too.
-
-### 3. Server alerts in Telegram
-
-1. In Telegram open **@BotFather** → `/newbot` → choose a name → it sends a
-   token.
-2. Open your new bot and press **Start**.
-3. Update the server first (the new code must be there). Then on the PC in
-   PowerShell — the command goes straight through ssh; an old copy of the
-   programs on the PC does not get in the way:
-
-```powershell
-$k='D:\True Thrills\Private SSH - Key\ssh-key-2026-09-06.key'; $s=Read-Host -AsSecureString 'Bot token'; $t=[Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)); $t | ssh -i $k ubuntu@129.152.8.230 'cd /opt/truethrills && sudo node server/set-telegram.mjs'
-```
-
-In the current copy of the programs the button
-`tools/windows/TrueThrills-Telegram.cmd` does the same with a double click
-(it runs `TrueThrills-Server.ps1 -Action Telegram`). Connected on 15 December
-2026: the bot "True Thrills Server"; the test message arrived. Run it again
-only to change the bot.
-
-Paste the token — the server finds your chat itself and sends a test message.
-
-### 4. GitHub: the account and the signing key (audit, 13 December)
-
-Whoever controls the GitHub account controls the server (the next update runs
-whatever is on `design/six-screens`) and, through the build secrets, the APK
-signing key.
-
-1. **Sign-in:** GitHub → Settings → Password and authentication → add a
-   **passkey** (or an authenticator app). Remove SMS as a second factor if it
-   is there. Save the recovery codes in the password manager.
-2. **What else has access:** Settings → Applications (OAuth and GitHub Apps),
-   Developer settings → Personal access tokens, SSH and GPG keys, and in the
-   repository Settings → Deploy keys. Remove everything you do not recognise.
-3. **Signing key in a protected environment:** repository → Settings →
-   Environments → **New environment** `android-release` → Deployment branches
-   and tags → **Selected branches** → add `design/six-screens`. Then in that
-   environment → **Add environment secret** three times, with the same names and
-   values as now: `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
-   `GOOGLE_SERVICES_JSON_BASE64`. Run **Build Android APK** once by hand to make
-   sure it still signs. Only after that delete the three from Settings →
-   Secrets and variables → Actions (repository secrets). Until they are
-   deleted there, a build from any branch can still read them.
-4. **Main branch:** Settings → Rules → Rulesets → New branch ruleset for
-   `design/six-screens`: **Restrict deletions** and **Block force pushes**.
-
-### 5. The PC: the SSH key and the passwords (audit, 13 December)
-
-The update never asks for the SSH key's password, so the key has none: any
-program that reads `D:\True Thrills\Private SSH - Key` gets the server.
-
-1. Give the key a password, in PowerShell:
-   `ssh-keygen -p -f "D:\True Thrills\Private SSH - Key\ssh-key-2026-09-06.key"`.
-   The update and backup windows will then ask for it; to type it once per
-   Windows session, turn on the **OpenSSH Authentication Agent** service
-   (Services → set to Automatic → Start) and run
-   `ssh-add "D:\True Thrills\Private SSH - Key\ssh-key-2026-09-06.key"`.
-2. Move the studio password, the backup password and the other passwords from
-   documents into a password manager (Bitwarden or KeePassXC), then delete the
-   documents and empty the Recycle Bin.
-3. BitLocker or VeraCrypt for drive D: (see Keys above) — then a stolen or
-   lost PC does not give out the key.
-
-### 6. Google and Oracle: two-step sign-in (14 December)
-
-The Google account thrillstrue@gmail.com now holds the encrypted server copies
-and the Google Cloud project; the Oracle account can delete the server itself.
-
-1. **Google:** myaccount.google.com → Security → **2-Step Verification** → on;
-   add a passkey or an authenticator app. Save the backup codes in the password
-   manager.
-2. **Oracle Cloud:** the profile in the top right → your user → security
-   settings → **multi-factor authentication** → enable with an authenticator
-   app. Oracle renames menu items; if you cannot find it, send a screenshot.
-3. The Google Cloud project needs no billing account: ignore the "Start your
-   Free Trial" banner, it asks for a card.
+The owner keeps his own private checklist for the accounts, keys and the
+hosting (spending alerts, two-step sign-in, backups of keys). It is not part of
+the repository.

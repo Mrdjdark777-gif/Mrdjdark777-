@@ -77,8 +77,7 @@ Set-ExecutionPolicy -Scope Process Bypass -Force; $f=$null; foreach($r in 'D:\',
 - His program copy on the PC is `D:\True Thrills\App\Source Code - 860c2f0`
   (unpacked 14 December: the code that runs on the server; documentation-only
   commits after it are copied into it as well). He runs the buttons from its
-  `tools\windows`. `rclone.exe` 1.76.1 lies next to them for reconnecting
-  Google Drive; it is not in the repository. The older copy `c2fedd5` was
+  `tools\windows`. The older copy `c2fedd5` was
   deleted on 14 December. The forwarders in `scripts/` stay: server timers
   installed by older updates may still call them.
 
@@ -98,19 +97,8 @@ Set-ExecutionPolicy -Scope Process Bypass -Force; $f=$null; foreach($r in 'D:\',
   Later commits that change only documents need no server update. Check what
   runs now with `tt-status`, the Status action of `TrueThrills-Server.ps1`, or
   `https://truethrills.com/api/health`.
-- 14 December: Google Drive is connected for the nightly encrypted copies
-  (Google Cloud project "True Thrills Backup", `true-thrills-backup`; OAuth
-  client "True Thrills Server", Desktop app, scope `drive.file` only, app
-  published "In production"). The first copy is in the Drive folder
-  `TrueThrills-Backups`. The client ID and secret are in
-  `D:\True Thrills\Private SSH - Key\Google Drive backup key - Client ID and
-  Client secret.txt` on his PC; the backup password is in the same folder.
-- 15 December: Telegram alerts connected (bot "True Thrills Server", test
-  message delivered) with `tools/windows/TrueThrills-Telegram.cmd`. The Android
-  signing key was exported once from GitHub Secrets (encrypted with the backup
-  password, sent to the owner's Telegram) and saved in `Private SSH - Key` on
-  his PC; he opened it with `TrueThrills-Restore.cmd`. The export workflow and
-  its temporary secrets were removed the same day.
+- 14–15 December: the nightly encrypted copy to Google Drive and Telegram
+  alerts are connected and tested.
 - 13 December, merged (pull requests #16–#20):
   - documentation in English; `TRUST_PROXY` so that per-address limits see
     real visitor addresses behind nginx;
@@ -193,10 +181,7 @@ beginning, from the stopping point only through "Continue".
   second copy (the first nightly run at 05:00).
 - Install the studio 0.9.4 (the navigation fix from the audit is only there)
   and the Android app 0.9.4 from `https://truethrills.com/app/TrueThrills-0.9.4.apk`.
-- The security steps in `docs/operations/COSTS-AND-SECURITY.md`, "What the
-  owner does by hand": two-step sign-in for Google and Oracle, the GitHub
-  environment and ruleset, the passwords into a password manager, BitLocker,
-  a password on the SSH key.
+- The security steps from his private checklist (not in the repository).
 - A restore drill: download a copy from Google Drive and open it with
   `tools/windows/TrueThrills-Restore.cmd`.
 - Galaxy Store: register in Seller Portal and take the phone screenshots
@@ -271,9 +256,8 @@ APK must be rebuilt: GitHub → Actions → **Build Android APK** → Run workfl
 `design/six-screens` (it also starts by itself on changes to `android/`), then
 download `TrueThrills-Android-apk` from Artifacts and install it over the old
 one — the same signature, so the app updates without losing reading places and
-bookmarks. The signing key lives in GitHub Secrets (`ANDROID_KEYSTORE_BASE64`,
-`ANDROID_KEYSTORE_PASSWORD`, `GOOGLE_SERVICES_JSON_BASE64`), never on the
-computer. `docs/operations/UPDATE-WORKFLOW.md` records the agreed procedure for
+bookmarks. The build signs the app by itself; the signing key is never handed
+to anyone. `docs/operations/UPDATE-WORKFLOW.md` records the agreed procedure for
 archives prepared by an assistant.
 
 Since 12 December 2026 the app is being prepared for Samsung Galaxy Store: the

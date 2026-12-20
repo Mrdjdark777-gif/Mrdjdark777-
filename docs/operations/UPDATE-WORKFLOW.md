@@ -24,6 +24,6 @@ PowerShell block to run. Do not edit code by hand.
   «Сборка совпадает с кодом»).
 - If the push fails, keep the finished local commit and continue from the same
   folder; do not make the owner repeat all the checks.
-- The SSH key stays on the PC. Web-only changes do not need a new APK.
+- The SSH key never leaves the owner. Web-only changes do not need a new APK.
 - Always state separately which checks were done on Windows or a phone and
   which in a test environment.

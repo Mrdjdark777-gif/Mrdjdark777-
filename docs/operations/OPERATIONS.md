@@ -1,6 +1,6 @@
 # True Thrills — server operations from Windows, a phone or the server
 
-Domain: https://truethrills.com. Server: `ubuntu@129.152.8.230`, directory
+Domain: https://truethrills.com. Server: `<user>@<server address>` (in the owner's private notes), directory
 `/opt/truethrills`. Check first that this is really the current server. You
 need working SSH access; never send a password or key into a chat.
 
@@ -60,8 +60,7 @@ It asks for a password, makes a verified copy on the server, encrypts it and
 downloads it to `Documents\TrueThrills-Backups` as `.tar.gz.enc`. The script
 compares the SHA256 of the downloaded file with the server's and only then
 deletes the temporary transfer file. The server keeps its own copies. The
-Android signing key is not extracted from GitHub Secrets: the owner must keep
-his own private copy of it.
+Android signing key is not part of it: the owner keeps it separately.
 
 `tools\windows\TrueThrills-Restore.cmd` opens a downloaded copy again.
 
@@ -88,7 +87,7 @@ night; the PC is not needed. `truethrills-drive.timer` runs
 
 Access is narrow (`drive.file`): the server sees only the files it created in
 the folder `TrueThrills-Backups`, nothing else on the Drive. The Google key and
-the copy password live in `/var/lib/truethrills-drive`, root only. Honest
+the copy password are kept on the server, readable by root only. Honest
 limits: whoever takes over the server also gets that password and can delete
 the copies on the Drive. Only a manual copy on the PC is out of the server's
 reach, so take one by hand now and then (say, monthly).
@@ -96,14 +95,8 @@ reach, so take one by hand now and then (say, monthly).
 The log: `sudo journalctl -u truethrills-drive -n 50`. Run it now:
 `sudo systemctl start truethrills-drive`.
 
-**State on 14 December 2026:** connected. Google Cloud project "True Thrills
-Backup" (`true-thrills-backup`), OAuth client "True Thrills Server" (Desktop
-app), scope `drive.file` only, app published "In production", account
-thrillstrue@gmail.com. The first copy reached the Drive the same evening. The
-client ID and secret are in
-`D:\True Thrills\Private SSH - Key\Google Drive backup key - Client ID and Client secret.txt`;
-`rclone.exe` 1.76.1 (checked against the official SHA256SUMS) lies in the PC
-copy's `tools\windows`.
+**State on 14 December 2026:** connected; the first copy reached the Drive the
+same evening.
 
 #### Connecting the Drive (the owner, once, about 15 minutes)
 
@@ -111,11 +104,10 @@ Google is switching off rclone's shared app key in 2026, so the owner needs his
 own (free). Nobody else ever needs the Google password: it is typed only on
 Google's own page.
 
-1. <https://console.cloud.google.com> → create a project, e.g. "True Thrills
-   Backup".
+1. <https://console.cloud.google.com> → create a project.
 2. APIs & Services → Library → **Google Drive API** → Enable.
 3. Google Auth Platform (OAuth consent screen) → Get started: app name
-   "True Thrills Backup", your email, audience **External**, contact email →
+   of your choice, your email, audience **External**, contact email →
    Create.
 4. Data Access → Add or remove scopes → tick
    `…/auth/drive.file` ("only the specific files you use with this app") →
@@ -125,8 +117,8 @@ Google's own page.
    `https://truethrills.com`, privacy policy `https://truethrills.com/privacy`,
    terms `https://truethrills.com/rules`, authorized domain `truethrills.com`
    → Save. No logo: a logo would require Google's verification.
-6. Clients → Create client → type **Desktop app** → Create. Save the Client ID
-   and Client secret in the password manager.
+6. Clients → Create client → type **Desktop app** → Create. Keep the Client ID
+   and Client secret private.
 7. Download rclone from <https://rclone.org/downloads/> (Windows, Intel/AMD —
    64 Bit), unpack it and put `rclone.exe` next to
    `TrueThrills-GoogleDrive.cmd`. On the owner's PC `.zip` files open in
@@ -151,8 +143,8 @@ that has never had one starts counting from the first check after the update.
 
 About the password, honestly: **it cannot be recovered.** Forget it and the
 copy is garbage. The server keeps it for the nightly Drive copies (root only),
-but that is no place to look it up — keep it in the password manager. Write it down away from the
-computer that holds the copies; together they are pointless.
+but that is no place to look it up — keep it privately, away from the computer
+that holds the copies; together they are pointless.
 
 The encryption is not decoration: the archive contains `.env`, the private
 push-subscription keys and subscribers' device addresses. Such a file on
@@ -184,10 +176,10 @@ unpacked completely. A full restore on another machine has not been done yet
 ## Checking the services
 
 ```powershell
-ssh -i $Key ubuntu@129.152.8.230
+ssh -i $Key <user>@<server address>
 ```
 
-Without a key: `ssh ubuntu@129.152.8.230`. After signing in the commands are
+Without a key: `ssh <user>@<server address>`. After signing in the commands are
 Linux:
 
 ```bash
@@ -300,14 +292,14 @@ pkg install openssh -y
 termux-setup-storage
 ```
 
-Move the key to the phone yourself — by cable or your own cloud. Never send it
-through chats or messengers. Put it in "Downloads" and move it in:
+Move the key to the phone yourself, never through chats or messengers. Put it
+in "Downloads" and move it in (`<key file>` is your key's file name):
 
 ```
 mkdir -p ~/.ssh
-cp /sdcard/Download/ssh-key-2026-09-06.key ~/.ssh/truethrills.key
+cp "/sdcard/Download/<key file>" ~/.ssh/truethrills.key
 chmod 600 ~/.ssh/truethrills.key
-rm /sdcard/Download/ssh-key-2026-09-06.key
+rm "/sdcard/Download/<key file>"
 ```
 
 The last line is mandatory: "Downloads" is open to other apps, the Termux
@@ -316,16 +308,16 @@ directory is not.
 Connection check:
 
 ```
-ssh -i ~/.ssh/truethrills.key ubuntu@129.152.8.230 "echo OK"
+ssh -i ~/.ssh/truethrills.key <user>@<server address> "echo OK"
 ```
 
 One-word commands:
 
 ```
 cat >> ~/.bashrc <<'EOF'
-tt-update(){ termux-wake-lock; ssh -i ~/.ssh/truethrills.key ubuntu@129.152.8.230 "cd /opt/truethrills && sudo bash .update-staging/update-safe.sh design/six-screens"; termux-wake-unlock; }
-tt-status(){ ssh -i ~/.ssh/truethrills.key ubuntu@129.152.8.230 "cd /opt/truethrills && git log -1 --format=%H && systemctl is-active truethrills && curl -fsS http://127.0.0.1:3000/api/health"; }
-tt-clean(){ ssh -i ~/.ssh/truethrills.key ubuntu@129.152.8.230 "cd /opt/truethrills && sudo node --env-file=.env server/prune-live-posts.mjs $1"; }
+tt-update(){ termux-wake-lock; ssh -i ~/.ssh/truethrills.key <user>@<server address> "cd /opt/truethrills && sudo bash .update-staging/update-safe.sh design/six-screens"; termux-wake-unlock; }
+tt-status(){ ssh -i ~/.ssh/truethrills.key <user>@<server address> "cd /opt/truethrills && git log -1 --format=%H && systemctl is-active truethrills && curl -fsS http://127.0.0.1:3000/api/health"; }
+tt-clean(){ ssh -i ~/.ssh/truethrills.key <user>@<server address> "cd /opt/truethrills && sudo node --env-file=.env server/prune-live-posts.mjs $1"; }
 EOF
 source ~/.bashrc
 ```
