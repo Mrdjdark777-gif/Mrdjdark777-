@@ -2,7 +2,8 @@
 
 An index for whoever receives the project: the owner, a developer, a lawyer or
 a buyer. An AI assistant continuing the work starts with
-`docs/owner/HANDOFF.md`.
+`docs/owner/HANDOFF.md`. Someone given temporary access to help starts with
+`CONTRIBUTING.md` in the root.
 
 **True Thrills** is a self-hosted platform for podcasts, stories, video and
 live audio streams of one channel. Three parts: the site and web app (Next.js
@@ -23,7 +24,7 @@ Windows. All content is free; support is voluntary donations only.
 3. The APK and EXE are built by GitHub Actions by themselves when `android/` or
    `desktop/` changes on `design/six-screens`; by hand: Actions → Build Android
    APK or Build Windows EXE → Run workflow, branch `design/six-screens`. The
-   APK signing key stays the same (it is in GitHub Secrets).
+   APK signing key stays the same.
 4. In the author settings, set your own HTTPS donation link; the support button
    appears in the listener's header and on the live screen.
 5. Check a live stream end to end: go live → end the stream → the finished
@@ -48,6 +49,8 @@ Windows. All content is free; support is voluntary donations only.
 | 3. Commands, dependencies, CI, repository map | `README.md` |
 | 4. Server: update, backups, restore | `docs/operations/OPERATIONS.md` |
 | 5. Working rules for AI assistants | `CLAUDE.md` |
+| 6. Rules and glossary for temporary helpers | `CONTRIBUTING.md` |
+| 7. Image sizes: site, apps, social networks | `docs/design/COVERS.md` |
 
 Getting started:
 

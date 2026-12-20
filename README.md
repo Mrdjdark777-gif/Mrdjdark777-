@@ -16,6 +16,10 @@ off; the computer is needed only while recording or streaming.
 The rights holder and the licence terms are in [`LICENSE`](LICENSE): all rights
 reserved.
 
+> **Given temporary access?** Read [CONTRIBUTING.md](CONTRIBUTING.md) first: what
+> the project is, the ground rules (pull requests only, the owner approves every
+> merge, the repository is public), the first hour and a glossary.
+
 ## Features
 
 - **Listening** — audio episodes served byte for byte with seeking (HTTP Range),
@@ -62,10 +66,12 @@ A complete description for a newcomer: [docs/owner/PROJECT-BRIEF.md](docs/owner/
 
 | You are | Read |
 |---|---|
+| Given temporary access to help | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | Reviewing the project (developer, lawyer, buyer) | [docs/owner/START-HERE.md](docs/owner/START-HERE.md) |
 | Continuing development (human or AI) | [docs/owner/HANDOFF.md](docs/owner/HANDOFF.md), then the rules in [CLAUDE.md](CLAUDE.md) |
 | Running the server | [docs/operations/OPERATIONS.md](docs/operations/OPERATIONS.md) |
 | Publishing the Android app in Galaxy Store | [docs/operations/GALAXY-STORE.md](docs/operations/GALAXY-STORE.md) |
+| Making covers and images (sizes for the site, apps and social networks) | [docs/design/COVERS.md](docs/design/COVERS.md) |
 | Looking for the legal position | [docs/legal/RIGHTS.md](docs/legal/RIGHTS.md), [docs/legal/LEGAL.md](docs/legal/LEGAL.md) |
 
 ## Getting started
@@ -75,6 +81,11 @@ npm ci
 cp .env.example .env      # then set ADMIN_PASSWORD and SESSION_SECRET
 npm run dev
 ```
+
+The studio opens after signing in at `/login` with `ADMIN_PASSWORD`; a
+signed-in owner sees the listener site with `?mode=listen`. The PC layout needs
+a window at least 1024 points wide and a mouse; anything else gets the phone
+layout.
 
 Production runs on Ubuntu behind nginx; the first installation is
 `server/vps-setup.sh`, every later update `server/update-safe.sh` (see the
@@ -205,8 +216,8 @@ with its full history to its own private repository
 ## Security and secrets
 
 The SSH key, the server `.env`, `firebase-service-account.json` and the APK
-signing key are never in the repository, in archives or in conversations; they
-stay with the owner, on the server and in GitHub Secrets. Checked across every
+signing key are never in the repository, in archives or in conversations;
+where they are kept is not written anywhere in the repository. Checked across every
 branch and every version of every file on 12 December 2026. Server hardening and
 costs: [docs/operations/COSTS-AND-SECURITY.md](docs/operations/COSTS-AND-SECURITY.md).
 

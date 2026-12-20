@@ -1,6 +1,6 @@
 # Handoff: continue from the same point
 
-Updated on 14 December 2026. The last commit on `design/six-screens` is in
+Updated on 20 December 2026. The last commit on `design/six-screens` is in
 `git log`; read this file before any work.
 
 This file is for a new AI session (Claude Code or another assistant). After it,
@@ -77,32 +77,28 @@ Set-ExecutionPolicy -Scope Process Bypass -Force; $f=$null; foreach($r in 'D:\',
 - His program copy on the PC is `D:\True Thrills\App\Source Code - 860c2f0`
   (unpacked 14 December: the code that runs on the server; documentation-only
   commits after it are copied into it as well). He runs the buttons from its
-  `tools\windows`. `rclone.exe` 1.76.1 lies next to them for reconnecting
-  Google Drive; it is not in the repository. The older copy `c2fedd5` was
+  `tools\windows`. The older copy `c2fedd5` was
   deleted on 14 December. The forwarders in `scripts/` stay: server timers
   installed by older updates may still call them.
 
 ## Current state
 
-- The server runs `860c2f0`, confirmed on 14 December: the update window said
+- 20 December: documentation pass for newcomers. `CONTRIBUTING.md` added (rules
+  for anyone given temporary access, the first hour, a glossary); the README
+  and `START-HERE.md` point to it. `docs/design/COVERS.md` re-measured on the
+  live site (phone 390×844, PC 1366×768 and 1920×1080) and in the Windows
+  studio: the old "3:2 home frame" and "nothing on top of the PC cover" are
+  replaced by the measured overlays, and image sizes for YouTube, Shorts,
+  TikTok, Instagram and Facebook are added. Two findings wait for the owner
+  (see "What is left"). Documents only; no server update needed.
+- The server runs `860c2f0`, last confirmed on 14 December: the update window said
   «Сборка совпадает с кодом: 860c2f0», `/api/health` shows build `860c2f0`,
   migrations up to 0012 are applied and the log listed every protection as on.
   Later commits that change only documents need no server update. Check what
   runs now with `tt-status`, the Status action of `TrueThrills-Server.ps1`, or
   `https://truethrills.com/api/health`.
-- 14 December: Google Drive is connected for the nightly encrypted copies
-  (Google Cloud project "True Thrills Backup", `true-thrills-backup`; OAuth
-  client "True Thrills Server", Desktop app, scope `drive.file` only, app
-  published "In production"). The first copy is in the Drive folder
-  `TrueThrills-Backups`. The client ID and secret are in
-  `D:\True Thrills\Private SSH - Key\Google Drive backup key - Client ID and
-  Client secret.txt` on his PC; the backup password is in the same folder.
-- 15 December: Telegram alerts connected (bot "True Thrills Server", test
-  message delivered) with `tools/windows/TrueThrills-Telegram.cmd`. The Android
-  signing key was exported once from GitHub Secrets (encrypted with the backup
-  password, sent to the owner's Telegram) and saved in `Private SSH - Key` on
-  his PC; he opened it with `TrueThrills-Restore.cmd`. The export workflow and
-  its temporary secrets were removed the same day.
+- 14–15 December: the nightly encrypted copy to Google Drive and Telegram
+  alerts are connected and tested.
 - 13 December, merged (pull requests #16–#20):
   - documentation in English; `TRUST_PROXY` so that per-address limits see
     real visitor addresses behind nginx;
@@ -171,14 +167,21 @@ beginning, from the stopping point only through "Continue".
 ## What is left
 
 **For the owner:**
+- Decide (found 20 December, see "Known gaps" in `docs/design/COVERS.md`):
+  - show the size hints in the studio on a wide window again — one CSS rule
+    hides the calm-circle and notification-background sizes and the poster safe
+    zone;
+  - add a link preview image (1200×630) so links to the site shared to
+    Facebook or Telegram carry a picture — there is none now.
+- Replace the uploaded images that do not fit (December 2026): the calm-circle
+  image is 1122×1402 instead of a 1080×1080 square, the video cover «Выжить
+  любой ценой» is 1092×1440 instead of 4:5, and most uploaded images are 2–2.7 MB
+  PNGs where a 300–600 KB JPEG does.
 - On 15 December: check that the Drive folder `TrueThrills-Backups` holds a
   second copy (the first nightly run at 05:00).
 - Install the studio 0.9.4 (the navigation fix from the audit is only there)
   and the Android app 0.9.4 from `https://truethrills.com/app/TrueThrills-0.9.4.apk`.
-- The security steps in `docs/operations/COSTS-AND-SECURITY.md`, "What the
-  owner does by hand": two-step sign-in for Google and Oracle, the GitHub
-  environment and ruleset, the passwords into a password manager, BitLocker,
-  a password on the SSH key.
+- The security steps from his private checklist (not in the repository).
 - A restore drill: download a copy from Google Drive and open it with
   `tools/windows/TrueThrills-Restore.cmd`.
 - Galaxy Store: register in Seller Portal and take the phone screenshots
@@ -253,9 +256,8 @@ APK must be rebuilt: GitHub → Actions → **Build Android APK** → Run workfl
 `design/six-screens` (it also starts by itself on changes to `android/`), then
 download `TrueThrills-Android-apk` from Artifacts and install it over the old
 one — the same signature, so the app updates without losing reading places and
-bookmarks. The signing key lives in GitHub Secrets (`ANDROID_KEYSTORE_BASE64`,
-`ANDROID_KEYSTORE_PASSWORD`, `GOOGLE_SERVICES_JSON_BASE64`), never on the
-computer. `docs/operations/UPDATE-WORKFLOW.md` records the agreed procedure for
+bookmarks. The build signs the app by itself; the signing key is never handed
+to anyone. `docs/operations/UPDATE-WORKFLOW.md` records the agreed procedure for
 archives prepared by an assistant.
 
 Since 12 December 2026 the app is being prepared for Samsung Galaxy Store: the

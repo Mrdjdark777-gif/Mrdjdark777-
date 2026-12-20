@@ -33,39 +33,34 @@ Therefore:
 > 1080 × 1080 square.** Anything outside it will not be seen in the circle or
 > in the notification.
 
-## What is covered on the home screen
+## What covers the cover, place by place
 
-The same cover is shown in two places with different proportions, and this is
-the main thing to keep in mind:
+Measured on the live site on 20 December 2026 (phone 390×844, PC 1366×768 and
+1920×1080) and checked against the code. All numbers are pixels of the
+1080 × 1350 frame, counted from the top-left corner.
 
-- **the home-page frame is landscape, three to two.** It takes the **top
-  1080 × 720** of the cover and crops everything below.
-- **the card in the carousel is portrait, two to three.** It takes the
-  **central 900 × 1350** by width and crops the sides.
+| Place | What is visible | What lies on top |
+|---|---|---|
+| "New" tile on the PC site | the whole cover | type label top centre (x 370–710, y 60–170); play button bottom right (x 860–1040, y 1160–1335) |
+| "New" carousel on the phone (2:3 card) | the band x 90–990, sides cropped | type label across the top, y 0–280 |
+| Lists "Audio / Video / Stories" | the whole cover | episode number on a dark band, bottom left, y 970–1350 |
+| Player, phone upright and PC | the whole cover | nothing |
+| Player, phone on its side | full screen, the middle band (y 425–925 on 844×390) | dark gradient and buttons at the bottom |
+| Collapsed player, Android shade | a circle or square from the middle, y 135–1215 | the square's corners are lost in the circle |
+| Phone home page when the episode has no poster | only the top 1080 × 504 | type label top left, "…" button top right |
 
-The intersection of the two areas is **a 900 × 720 rectangle at the top,
-centred horizontally.** Put everything important there and the cover stays
-whole in both places.
+So:
 
-Why the frame is landscape and not portrait: arithmetic, not taste. On a
-411 × 913 phone the first screen holds the header, a button, the "New"
-heading, the carousel with a whole card and the bottom tabs. About 310 points
-of height remain for the poster at a width of 411 — roughly three to two. A
-portrait poster cannot fit that height: at a width of 411 even a square needs
-411.
+> **Keep the essential — a face, a figure, an object — inside x 90–990,
+> y 280–970, and the most important detail inside the band y 425–925.** For an
+> episode without a home poster, keep the face above y 500 as well.
 
-Text on a cover is acceptable — but only in the same 900 × 720 rectangle at
-the top, large, on one or two lines.
+Text on the cover is not needed: the title is printed next to the image
+everywhere. If it is really wanted, keep it large and centred, inside y 300–700
+and x 120–960.
 
-## Check before uploading
-
-1. Open the image and mentally cut a square out of the middle — is the
-   essential still there?
-2. Cover the top eighth and the bottom third — does the image still read?
-3. Shrink it to the size of a fingernail — is it clear what it shows? That is
-   how it looks in the collapsed player.
-
-If the answer to all three is "yes", the cover will sit the same everywhere.
+A cover of another proportion is shown whole only in the player and in the
+studio (with margins). Tiles and the carousel crop it to their own shape.
 
 ## Separately: the notification and live background
 
@@ -110,8 +105,16 @@ Measured in October 2026:
 | 1280×720 | 82% of the width |
 | 1366×768 and 1280×720 with the player open | 80% of the width; "New" goes under the player by 33–73 points |
 
-Nothing is laid on top, so the title can be drawn right on the image. For
-good looks keep the letters 5% away from the edges.
+Two buttons lie on top, bottom left: the action button ("Listen", "Watch",
+"Read" or "Continue") and "Share". Measured on 20 December 2026, in pixels of
+the 2400 × 600 frame: x 40–380, y 485–560 on a 1920×1080 screen and
+x 50–340, y 465–550 on 1366×768. **Keep the corner x 0–420, y 440–600 dark and
+calm**; put the essential in x 480–1920. A title, if any, stays 5% away from the
+edges.
+
+The studio asks for exactly 2400 × 600 but does not refuse another size: the
+image is then shown with margins. Without a 4:1 image the PC site shows the
+home poster or the episode cover whole on a blurred background.
 
 The easiest way to turn a square or 16:9 image into 4:1:
 - place it whole in the centre at a height of 600;
@@ -146,8 +149,11 @@ once in the studio, card "Calm-circle image".
 | Aspect ratio | **1:1**, square |
 | Size | **1080 × 1080** pixels |
 
-The circle is cut from the middle, so keep the essential centred and put
-nothing important in the corners — they will not be visible. Pick something
+The circle is cut from the middle, its edges are darkened by a radial shade,
+and **the OFF AIR caption lies over the centre** — about x 155–925, y 420–655
+of the 1080 square (measured on a phone, 20 December 2026). So the centre must
+be plain and dark enough for the caption, and the corners are not visible at
+all. Pick something
 you can look at calmly for a whole minute: water, fog, a level horizon. Harsh
 contrast and fine detail get in the way of breathing.
 
@@ -257,9 +263,10 @@ notification, and there the system itself crops the image to a square. Hence
 the central-square rule above: it is not about looks, it is about the phone's
 notification shade showing only the middle.
 
-A cover of another proportion is not cropped: the studio shows it whole, with
-margins at the edges. The margins make it obvious at once that the image was
-not made for the right format.
+A cover of another proportion is not cropped in the studio and in the player:
+they show it whole, with margins at the edges, which makes it obvious at once
+that the image was not made for the right format. Tiles and the carousel do
+crop it.
 
 ## Prompt for an image generator
 
@@ -270,11 +277,12 @@ Vertical cover art, aspect ratio 4:5, resolution 1080x1350, sRGB, photographic,
 cinematic documentary look.
 
 Composition rules, follow strictly:
-- Place the main subject entirely inside the central square area (the middle
-  1080x1080 region). The image is also cropped to a circle from that centre,
-  so nothing important may touch the top or bottom edges.
-- Keep the top 12% and the bottom 35% visually calm: they will be covered by
-  interface elements. No important detail, no faces, no horizon line there.
+- Place the main subject between 8% and 92% of the width and between 21% and
+  72% of the height; the face or key object between 31% and 69% of the height.
+  The image is also cropped to a circle from the centre, so nothing important
+  may touch the top or bottom edges.
+- Keep the top 20% and the bottom 28% visually calm: interface elements cover
+  them. No important detail, no faces there.
 - No text, no lettering, no logos, no watermarks, no captions anywhere.
 - No borders, no frames, no collage, no split screens.
 
@@ -372,14 +380,68 @@ Generators mangle letters most of all. If TEST comes out crooked, do not
 redo the whole image: regenerate, or type the word yourself over the tag; the
 rest of the scene will be fine.
 
-## Where and how the cover is visible now (October 2026)
+## Social networks
+
+Covers for social networks are uploaded on the platforms themselves, not in the
+studio. Only YouTube publishes exact numbers; TikTok, Instagram and Facebook let
+you pick a frame or upload an image but do not state a cover size, so the
+values below for them are the common practice: the size of the vertical video
+itself. Checked on 20 December 2026.
+
+| Platform | Size | Ratio | Notes |
+|---|---|---|---|
+| YouTube video | 3840 × 2160 recommended, at least 640 wide | 16:9 | JPG or PNG, up to 50 MB on a computer; verified account; the duration badge covers the bottom right |
+| YouTube Shorts | 2160 × 3840 recommended, at least 640 high | 9:16 | set in YouTube Studio on a computer; a 16:9 thumbnail on a vertical video is replaced by an automatic 4:5 one on Home, Explore and Subscriptions |
+| TikTok | 1080 × 1920 | 9:16 | picked when posting; the profile grid shows about 3:4 from the middle, the caption and buttons lie over the bottom and right |
+| Instagram Reels | 1080 × 1920 | 9:16 | profile grid 3:4 (y 240–1680), feed 4:5 (y 285–1635) |
+| Instagram photo post | 1080 × 1350 | 4:5 | the episode cover fits as is; the 3:4 grid trims about 34 px from each side |
+| Facebook Reels | 1080 × 1920 | 9:16 | JPEG, sRGB |
+| Facebook feed video | the video's own ratio; 1920 × 1080 for 16:9 | as the video | the YouTube thumbnail fits |
+
+For a 9:16 frame, keep the essential inside x 90–990, y 300–1400 of 1080 × 1920
+and letters no lower than y 1400 and no further right than x 930: that area
+survives the 3:4 grid, the 4:5 feed and the platforms' captions and buttons.
+
+Sources: [YouTube Help, custom thumbnails](https://support.google.com/youtube/answer/72431);
+[TikTok Help, adding a video cover](https://support.tiktok.com/en/using-tiktok/creating-videos/editing-posting-and-deleting).
+
+### Three source images per episode
+
+| Source | Used for |
+|---|---|
+| 4:5, 1080 × 1350 | the site and apps, the Instagram photo post |
+| 16:9, 3840 × 2160 | YouTube, Facebook video; the home poster 15:7 and the PC cover 4:1 are cut from it |
+| 9:16, 1080 × 1920 | Shorts, TikTok, Reels |
+
+From one 16:9 master frame all the site's landscape formats can be cut if the
+essential stays in its centre: x 31–69%, y 28–72%. A 4:5 cover is cut from the
+centre at full height; the 15:7 poster and the 4:1 strip at full width.
+
+## Known gaps (20 December 2026)
+
+- **On a wide studio window with a mouse the size hints are hidden.** One CSS
+  rule in `app/globals.css` (from 1100 points wide) hides the small captions
+  under every studio panel, while its comment speaks only of the links panel.
+  Hidden this way: the calm-circle size (1080 × 1080), the notification
+  background size (1920 × 1080) and the poster safe zone. The texts are in
+  `lib/i18n` and show on a narrow window and on a phone. Not changed: it is
+  visible on screen, so it waits for the owner's decision.
+- **The episode editor hint says another ratio "will not be cropped"** — true
+  for the player, not for tiles and the carousel.
+- **The site has no link preview image** (`openGraph` is not set in
+  `app/layout.tsx`), so links shared to Facebook or Telegram go out without a
+  picture. The usual size for one is 1200 × 630 (1.91:1).
+
+## Where and how the cover is visible now (December 2026)
+
 
 | Place | How it is shown | What to keep in the safe zone |
 |---|---|---|
 | Card in "Audio / Video / Stories" | whole, 4:5 | everything is visible |
 | Player, portrait | whole, 4:5, centred, background a blurred copy | everything is visible |
-| Player, landscape | full screen, the middle of the cover | the essential centred vertically |
-| "New" carousel on the home page | a 2:3 card, edges cropped | 90–990 by width |
+| Player, landscape | full screen, the middle of the cover | the band y 425–925 |
+| "New" carousel on the phone home page | a 2:3 card, edges cropped, type label on top | x 90–990, below y 280 |
+| "New" tiles on the PC site | whole, 4:5, type label top centre, play button bottom right | x 90–990, y 280–970 |
 | Live circle, collapsed player, Android shade | a circle or square from the middle | the central square, 135–1215 vertically |
 
 The home-page poster is a separate **1800 × 840** (15:7) file: shown whole
