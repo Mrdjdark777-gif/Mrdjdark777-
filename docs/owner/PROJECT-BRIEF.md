@@ -86,7 +86,7 @@ localhost:3000.
 | `usage` | anonymous counters for the author |
 | `health` | liveness check for monitoring |
 
-### Tables (`db/schema.ts`, 11 migrations in `drizzle/`)
+### Tables (`db/schema.ts`, 13 migrations in `drizzle/`, 0000–0012)
 
 - `posts` — publications: `kind` (podcast / video / story), title, description,
   text, `audio_key`, `video_url`, cover, duration, `published`.
