@@ -6,7 +6,7 @@ echo  Снимаю проверенную копию и скачиваю её н
 echo  Спросит пароль для шифрования — придумай длинный и запиши отдельно.
 echo  БЕЗ ЭТОГО ПАРОЛЯ КОПИЮ НЕ ОТКРЫТЬ. Восстановить его нечем.
 echo.
-powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0TrueThrills-Server.ps1" -Action Backup -KeyPath "D:\True Thrills\Private SSH - Key\ssh-key-2026-09-06.key"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0TrueThrills-Server.ps1" -Action Backup
 echo.
 echo  Готово. Копия в папке Документы\TrueThrills-Backups.
 echo.

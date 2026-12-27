@@ -14,7 +14,7 @@
   ним становится ненадёжным.
 #>
 param(
- [string]$KeyPath = 'D:\True Thrills\Private SSH - Key\ssh-key-2026-09-06.key'
+ [string]$KeyPath = ''
 )
 $ErrorActionPreference = 'Continue'
 # Сервер отвечает по-русски и в UTF-8, а консоль Windows читает вывод чужих

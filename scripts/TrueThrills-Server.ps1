@@ -2,13 +2,41 @@
 [CmdletBinding()]
 param(
  [ValidateSet('Update','Status','Backup')][string]$Action='Status',
- [string]$Server='ubuntu@129.152.8.230',
+ [string]$Server='',
  [string]$KeyPath='',
  [string]$Branch='design/six-screens',
  [string]$ExpectedCommit='',
  [string]$BackupDirectory="$env:USERPROFILE\Documents\TrueThrills-Backups"
 )
 $ErrorActionPreference='Stop'
+# Адреса сервера и пути к ключу SSH здесь нет намеренно: репозиторий открыт для
+# всех. Они хранятся только на этом компьютере, в профиле пользователя Windows,
+# и спрашиваются один раз. Явные -Server и -KeyPath важнее сохранённых. Чтобы
+# ввести всё заново, удали файл с настройками.
+$SettingsFile=Join-Path $env:APPDATA 'TrueThrills\server.json'
+if(Test-Path -LiteralPath $SettingsFile){
+ $Saved=Get-Content -LiteralPath $SettingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
+ if(-not $Server){$Server=[string]$Saved.server}
+ if(-not $KeyPath){
+  $KeyPath=[string]$Saved.keyPath
+  if($KeyPath -and -not (Test-Path -LiteralPath $KeyPath)){throw "Файл ключа не найден. Удали $SettingsFile и запусти ещё раз: скрипт спросит путь заново."}
+ }
+}
+if(-not $Server){
+ Write-Host ''
+ Write-Host '  Первый запуск на этом компьютере. Спрошу один раз и запомню только здесь.'
+ $Server=(Read-Host '  Сервер в виде имя@адрес').Trim()
+ if($Server -notmatch '^[A-Za-z0-9_.-]+@[A-Za-z0-9.-]+$'){throw 'Нужно в виде имя@адрес. Ничего не сохранено, запусти ещё раз.'}
+ if(-not $KeyPath){
+  $KeyPath=(Read-Host '  Файл ключа SSH: перетащи его сюда; Enter, если вход работает без ключа').Trim().Trim([char[]]@(34,39))
+ }
+ if($KeyPath){
+  if(-not (Test-Path -LiteralPath $KeyPath -PathType Leaf)){throw 'Такого файла ключа нет. Ничего не сохранено, запусти ещё раз.'}
+  $KeyPath=(Resolve-Path -LiteralPath $KeyPath).Path
+ }
+ New-Item -ItemType Directory -Force -Path (Split-Path -Parent $SettingsFile) | Out-Null
+ @{server=$Server;keyPath=$KeyPath} | ConvertTo-Json | Set-Content -LiteralPath $SettingsFile -Encoding UTF8
+}
 if($Server -notmatch '^[A-Za-z0-9_.-]+@[A-Za-z0-9.-]+$'){throw 'Invalid SSH account/server.'}
 if($Branch -notmatch '^[A-Za-z0-9][A-Za-z0-9._/-]*$'){throw 'Invalid branch.'}
 if($ExpectedCommit -and $ExpectedCommit -notmatch '^[a-f0-9]{40}$'){throw 'Invalid commit SHA.'}

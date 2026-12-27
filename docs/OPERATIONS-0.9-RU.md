@@ -1,6 +1,6 @@
 # True Thrills — сервер и PowerShell для 0.9
 
-Эта инструкция заменяет обновление из 0.8. Домен: https://truethrills.com. По передаче владельца VPS — ubuntu@129.152.8.230, каталог /opt/truethrills. Сначала проверить, что это действительно текущий сервер. Нужен уже настроенный SSH-доступ; пароль/ключ не отправлять в чат.
+Эта инструкция заменяет обновление из 0.8. Домен: https://truethrills.com. По передаче владельца VPS — <пользователь>@<адрес сервера>, каталог /opt/truethrills. Сначала проверить, что это действительно текущий сервер. Нужен уже настроенный SSH-доступ; пароль/ключ не отправлять в чат.
 
 ## Обновление с Windows
 
@@ -35,10 +35,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\TrueThrills-Server
 ## Проверка служб через PowerShell
 
 ```powershell
-ssh -i $Key ubuntu@129.152.8.230
+ssh -i $Key <пользователь>@<адрес сервера>
 ```
 
-Если ключ не нужен, использовать `ssh ubuntu@129.152.8.230`. После входа команды уже Linux:
+Если ключ не нужен, использовать `ssh <пользователь>@<адрес сервера>`. После входа команды уже Linux:
 
 ```bash
 cd /opt/truethrills
@@ -127,9 +127,9 @@ termux-setup-storage
 
 ```
 mkdir -p ~/.ssh
-cp /sdcard/Download/ssh-key-2026-09-06.key ~/.ssh/truethrills.key
+cp "/sdcard/Download/<файл ключа>" ~/.ssh/truethrills.key
 chmod 600 ~/.ssh/truethrills.key
-rm /sdcard/Download/ssh-key-2026-09-06.key
+rm "/sdcard/Download/<файл ключа>"
 ```
 
 Последняя строка обязательна: папка «Загрузки» открыта другим приложениям, а
@@ -138,16 +138,16 @@ rm /sdcard/Download/ssh-key-2026-09-06.key
 Проверка связи:
 
 ```
-ssh -i ~/.ssh/truethrills.key ubuntu@129.152.8.230 "echo OK"
+ssh -i ~/.ssh/truethrills.key <пользователь>@<адрес сервера> "echo OK"
 ```
 
 Команды одним словом:
 
 ```
 cat >> ~/.bashrc <<'EOF'
-tt-update(){ termux-wake-lock; ssh -i ~/.ssh/truethrills.key ubuntu@129.152.8.230 "cd /opt/truethrills && sudo bash .update-staging/update-safe.sh design/six-screens"; termux-wake-unlock; }
-tt-status(){ ssh -i ~/.ssh/truethrills.key ubuntu@129.152.8.230 "cd /opt/truethrills && git log -1 --format=%H && systemctl is-active truethrills && curl -fsS http://127.0.0.1:3000/api/health"; }
-tt-clean(){ ssh -i ~/.ssh/truethrills.key ubuntu@129.152.8.230 "cd /opt/truethrills && sudo node --env-file=.env scripts/prune-live-posts.mjs $1"; }
+tt-update(){ termux-wake-lock; ssh -i ~/.ssh/truethrills.key <пользователь>@<адрес сервера> "cd /opt/truethrills && sudo bash .update-staging/update-safe.sh design/six-screens"; termux-wake-unlock; }
+tt-status(){ ssh -i ~/.ssh/truethrills.key <пользователь>@<адрес сервера> "cd /opt/truethrills && git log -1 --format=%H && systemctl is-active truethrills && curl -fsS http://127.0.0.1:3000/api/health"; }
+tt-clean(){ ssh -i ~/.ssh/truethrills.key <пользователь>@<адрес сервера> "cd /opt/truethrills && sudo node --env-file=.env scripts/prune-live-posts.mjs $1"; }
 EOF
 source ~/.bashrc
 ```

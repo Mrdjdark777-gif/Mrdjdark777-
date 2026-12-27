@@ -53,7 +53,7 @@ Claude Code работал **внутри** проекта: сам читал ф
 | Обслуживание сервера | `scripts/` | PowerShell для Windows, bash для сервера |
 | Документы | `docs/` и корень | см. ниже |
 
-Сервер: Oracle Cloud, `ubuntu@129.152.8.230`, каталог `/opt/truethrills`,
+Сервер: Oracle Cloud, `<пользователь>@<адрес сервера>`, каталог `/opt/truethrills`,
 домен `truethrills.com`. Служба `truethrills` под systemd, отдельная служба
 `truethrills-live` для эфиров, nginx впереди.
 
@@ -132,7 +132,7 @@ git push origin design/six-screens
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
 Get-ChildItem -Recurse -Filter *.ps1 | Unblock-File
-.\scripts\TrueThrills-Server.ps1 -Action Update -KeyPath "D:\True Thrills\Private SSH - Key\ssh-key-2026-09-06.key"
+.\scripts\TrueThrills-Server.ps1 -Action Update
 ```
 
 Идёт несколько минут. В конце обязаны быть **обе** строки:
