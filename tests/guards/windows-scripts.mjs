@@ -305,14 +305,40 @@ assert.ok(commands >= 6, 'командных файлов нашлось все�
  assert.match(drive, /if\(\$A\.Length -lt 12\)\{throw/, 'короткий пароль копии должен останавливать подключение');
  assert.match(drive, /\$SecretSecure=Read-Host -AsSecureString 'Client secret'/, 'Client secret вводится скрыто');
  const cmd = readFileSync(path.join(folder, 'TrueThrills-GoogleDrive.cmd'), 'utf8');
- assert.match(cmd, /TrueThrills-Server\.ps1" -Action Drive -KeyPath "D:\\True Thrills\\Private SSH - Key\\ssh-key-2026-09-06\.key"/,
-  'TrueThrills-GoogleDrive.cmd должен запускать -Action Drive с ключом SSH владельца');
+ assert.match(cmd, /TrueThrills-Server\.ps1" -Action Drive\r?$/m,
+  'TrueThrills-GoogleDrive.cmd должен запускать -Action Drive, а адрес и ключ брать из настроек компьютера');
  // Ручная копия тоже отмечается на сервере — после сверки, не роняя копию.
  assert.match(server, /try\{ Invoke-Remote "cd \/opt\/truethrills && sudo bash server\/offsite-mark\.sh '\$\(\$Info\.sha256\)' '\$\(\$Info\.snapshot\)'" \| Out-Null \}\s*\ncatch\{/,
   'ручная копия должна отмечаться на сервере после сверки и не ронять уже скачанную копию');
  assert.ok(server.indexOf('server/offsite-mark.sh') > server.indexOf("throw 'Checksum mismatch"), 'отметка — только после сверки SHA-256');
  assert.match(server, /\$Info\.snapshot -notmatch '\^TrueThrills-\[0-9\]\{4\}-\[0-9\]\{2\}-\[0-9\]\{2\}T\[0-9-\]\+Z\$'/,
   'имя снимка из ответа сервера идёт в команду ssh — его нужно проверять так же строго, как путь');
+}
+
+/**
+ * Репозиторий открыт для всех, поэтому адреса сервера и пути к ключу SSH в нём
+ * быть не должно — ни в скриптах, ни в документах (просьба владельца от 20 и 27
+ * декабря). Скрипт спрашивает их один раз и хранит в профиле пользователя
+ * Windows. Здесь сторожится, чтобы они не вернулись вместе с правкой.
+ */
+{
+ const PRIVATE = [
+  [/[A-Za-z0-9_.-]+@(?:\d{1,3}\.){3}\d{1,3}/, 'адрес сервера'],
+  [/ssh-key-\d{4}-\d{2}-\d{2}/, 'имя файла ключа SSH'],
+  [/KeyPath\s*=?\s*["']?[A-Za-z]:\\/, 'путь к ключу SSH'],
+ ];
+ const places = [
+  ...readdirSync(folder).map((f) => path.join('tools', 'windows', f)),
+  ...readdirSync(path.join(root, 'docs'), {recursive: true}).filter((f) => f.endsWith('.md')).map((f) => path.join('docs', f)),
+  'README.md', 'CLAUDE.md',
+ ];
+ for (const place of places) readFileSync(path.join(root, place), 'utf8').split('\n').forEach((line, at) => {
+  for (const [pattern, what] of PRIVATE)
+   assert.doesNotMatch(line, pattern, place + ':' + (at + 1) + ' — здесь записан ' + what + ', а репозиторий открыт для всех');
+ });
+ const server = readFileSync(path.join(folder, 'TrueThrills-Server.ps1'), 'utf8');
+ assert.match(server, /\[string\]\$Server='',/, 'у -Server снова есть значение по умолчанию: адрес сервера виден всем');
+ assert.match(server, /\$SettingsFile=Join-Path \$env:APPDATA /, 'настройки сервера должны лежать в профиле Windows, а не рядом со скриптом');
 }
 
 console.log('PASS: все ' + commands + ' командных файла Windows — с концами строк CRLF и без метки, ' +
