@@ -14,7 +14,10 @@ Use the program copy on the PC (the code folder with `package.json` and
 commands through SSH.
 
 The simplest way is a double click on `tools\windows\TrueThrills-Update.cmd`.
-The same from PowerShell:
+On the first run on a PC the script asks for the server (`user@address`) and
+the SSH key file, and remembers them only in the Windows user profile. The
+repository is public, so neither is written in the scripts. The same from
+PowerShell:
 
 ```powershell
 $Key = Read-Host 'Path to your SSH key; Enter if sign-in already works without it'
