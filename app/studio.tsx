@@ -577,8 +577,10 @@ export default function Studio(){
  {id:'home',label:t('nav.home'),className:'bottom-nav-item bottom-nav-home tt-pressable',onClick:()=>{haptic();goto('home');},lamp:false,icon:wide?<LiquidMetalButton viewMode="icon" size={38} interactive={false} icon={<img className="brand-inside-metal" src="/brand/logo.png?v=0.4.1" width="28" height="28" alt=""/>}/>: <img className="nav-brand-mark" src="/brand/logo.png?v=0.4.1" width="30" height="30" alt=""/>},
  {id:'live',label:t('nav.live'),className:'bottom-nav-item bottom-nav-live tt-pressable',onClick:()=>{haptic();goto('live');},icon:wide?<LiquidMetalButton viewMode="icon" size={38} interactive={false} icon={<Radio size={18} color="#6FE7DE"/>}/>: <Radio size={22}/>,badge:liveStatus?<span className="bottom-nav-dot" aria-hidden="true"/>:null},
  {id:'stories',label:t('nav.stories'),className:'bottom-nav-item bottom-nav-stories tt-pressable',onClick:()=>{haptic();goto('stories');},icon:wide?<LiquidMetalButton viewMode="icon" size={38} interactive={false} icon={<BookOpen size={18} color="#6FE7DE"/>}/>: <BookOpen size={22}/>},
+ // Кольцо без живого блика: с ним на главной было бы 13 поверхностей WebGL, а
+ // браузер держит 16 (tests/sweeps/design-preview.mjs). Вид тот же.
  // Суфлёр — рабочее место за столом: в нижней панели телефона для него нет ни места, ни дела.
- ...(wide?[{id:'prompter',label:t('nav.prompter'),className:'bottom-nav-item bottom-nav-prompter tt-pressable',onClick:()=>{haptic();goto('prompter');},icon:<LiquidMetalButton viewMode="icon" size={38} interactive={false} icon={<ScrollText size={18} color="#6FE7DE"/>}/>}]:[]),
+ ...(wide?[{id:'prompter',label:t('nav.prompter'),className:'bottom-nav-item bottom-nav-prompter tt-pressable',onClick:()=>{haptic();goto('prompter');},icon:<span className="tt-metal tt-metal-icon" style={{'--tt-metal-size':'38px'} as React.CSSProperties} aria-hidden="true"><span className="tt-metal-fill"/><span className="tt-metal-content"><ScrollText size={18} color="#6FE7DE"/></span></span>}]:[]),
  ...(author?[{id:'settings',label:t('header.settings'),className:'bottom-nav-item bottom-nav-settings tt-pressable',onClick:()=>{haptic();goto('settings');},icon:wide?<LiquidMetalButton viewMode="icon" size={38} interactive={false} icon={<SlidersHorizontal size={18} color="#6FE7DE"/>}/>: <SlidersHorizontal size={22}/>}]:[])
  ]}/> }
  </div>
