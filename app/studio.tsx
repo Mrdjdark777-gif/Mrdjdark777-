@@ -36,6 +36,7 @@ import {pushBackLayer,runBack,BACK_OVERLAY,BACK_NAV} from '@/lib/back-stack';
 import {AUDIO_CATEGORIES,audioCategoryOf,kindTagKey} from '@/lib/audio-category';
 import {VoiceHeader} from '@/components/studio/voice-header';
 import {DeskSection} from '@/components/studio/desk-section';
+import {PrompterSection} from '@/components/studio/prompter';
 import {LiveStageView} from '@/components/studio/live-stage-view';
 import {InputPicker,SignalMeter,AudioControls} from '@/components/studio/audio-console';
 import {NotificationSettings} from '@/components/studio/notification-settings';
@@ -44,7 +45,7 @@ import {api,clock,parseClock,errorText,haptic,coverSrc} from '@/lib/client';
 import {VideoFrame} from '@/components/studio/video-player';
 import {APP_RELEASE} from '@/lib/app-release';
 import {AndroidMark} from '@/components/studio/android-mark';
-import {Monitor,ShieldCheck} from 'lucide-react';
+import {Monitor,ScrollText,ShieldCheck} from 'lucide-react';
 import {markSeen} from '@/lib/seen-posts';
 import {YoutubeIcon,BoostyIcon,PaypalIcon} from '@/components/studio/brand-icons';
 import {SOCIALS,DONATIONS,type SocialKind,type SocialLink,type DonationKind,type DonationLink} from '@/lib/video';
@@ -57,6 +58,8 @@ type Data={archivePending?:boolean;items:Post[];isOwner:boolean;needsSetup:boole
 const SOCIAL_ICON:Record<SocialKind,React.ComponentType<{size?:number}>>={youtube:YoutubeIcon,tiktok:Music2,instagram:Camera,telegram:Send,vk:MessageCircle,site:Globe};
 const DONATION_ICON:Record<DonationKind,React.ComponentType<{size?:number}>>={boosty:BoostyIcon,paypal:PaypalIcon};
 const LISTEN_VIEWS=['home','podcasts','videos','stories','live','settings'];
+// Суфлёр есть только у автора: слушателю этот раздел не открывается ни по ссылке, ни в навигации.
+const AUTHOR_VIEWS=[...LISTEN_VIEWS,'prompter'];
 // Страницы записи больше нет: её открывали только из панели, а звуковой тракт
 // целиком живёт на экране эфира.
 const RETIRED_VIEWS:Record<string,string>={studio:'live'};
@@ -69,6 +72,10 @@ export default function Studio(){
  const [coverUrl,setCoverUrl]=useState('');
  const [discardText,setDiscardText]=useState(false);
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[view,setView]=useState('home'),[audience,setAudience]=useState(false);
+ // Страница открыта вторым экраном суфлёра (планшет по QR-коду).
+ const [prompterScreen,setPrompterScreen]=useState(false);
+ // Открыт экран чтения: фон студии под ним не рисуем, иначе он отнимает кадры у текста.
+ const [prompting,setPrompting]=useState(false);
  const [archiveOpen,setArchiveOpen]=useState(false),[archiveQuery,setArchiveQuery]=useState('');
  // Что слушатель уже открывал. Карточка нового выпуска после этого уходит:
  // висеть «новым» тем, что уже слушали, она не должна.
@@ -181,7 +188,7 @@ export default function Studio(){
  const [splash,setSplash]=useState<'on'|'out'|'off'>('on'),bootAt=useRef(0);
  useEffect(()=>{if(!bootAt.current)bootAt.current=Date.now();if(splash!=='on'||(!data&&!error))return;const timer=setTimeout(()=>{setSplash('out');setTimeout(()=>setSplash('off'),420);},Math.max(0,900-(Date.now()-bootAt.current)));return()=>clearTimeout(timer);},[data,error,splash]);
  // eslint-disable-next-line react-hooks/set-state-in-effect -- Initial server synchronization updates loading/error state; runs once per load. player handshake only.
- useEffect(()=>{load().then(d=>{if(d){setDonationDraft(Object.fromEntries((d.donations??[]).map(x=>[x.kind,x.url])));if(d.legal){setLegalName(d.legal.name);setLegalContact(d.legal.contact);}setLinkDraft(Object.fromEntries((d.links??[]).map(l=>[l.kind,l.url])));const q=new URLSearchParams(location.search);if(q.get('mode')==='listen'){setAudience(true);setView(LISTEN_VIEWS.includes(q.get('view')??'')?q.get('view')!:'home');}else if(d.isOwner&&LISTEN_VIEWS.includes(q.get('view')||''))setView(q.get('view')!);else if(!d.isOwner&&!d.needsSetup)setView('home');if(q.has('post')||q.has('broadcast'))void noticeHandler.current(location.href);else if(hasNativeClient())void nativeCall<{id:string;active:boolean;playing:boolean;position:number;duration:number}>('player.state').then(state=>{
+ useEffect(()=>{load().then(d=>{if(d){setDonationDraft(Object.fromEntries((d.donations??[]).map(x=>[x.kind,x.url])));if(d.legal){setLegalName(d.legal.name);setLegalContact(d.legal.contact);}setLinkDraft(Object.fromEntries((d.links??[]).map(l=>[l.kind,l.url])));const q=new URLSearchParams(location.search);if(q.get('mode')==='listen'){setAudience(true);setView(LISTEN_VIEWS.includes(q.get('view')??'')?q.get('view')!:'home');}else if(d.isOwner&&AUTHOR_VIEWS.includes(q.get('view')||'')){setPrompterScreen(q.get('screen')==='1');setView(q.get('view')!);}else if(!d.isOwner&&!d.needsSetup&&q.get('view')==='prompter')location.replace('/login?to=prompter');else if(!d.isOwner&&!d.needsSetup)setView('home');if(q.has('post')||q.has('broadcast'))void noticeHandler.current(location.href);else if(hasNativeClient())void nativeCall<{id:string;active:boolean;playing:boolean;position:number;duration:number}>('player.state').then(state=>{
   // Восстановление, а не запуск. Экран пересоздался, а нативный плеер всё это
   // время работал сам: он мог играть, а мог стоять на паузе. Раньше эфир при
   // этом запускался заново, а поставленный на паузу выпуск просто исчезал с
@@ -340,7 +347,7 @@ export default function Studio(){
  {!data&&!error&&<div className="loading-state"><Loader2 className="spin"/>{t('common.loading')}</div>}
  {data?.needsSetup&&<section className="setup-card"><span className="eyebrow">{t('setup.eyebrow')}</span><h1 className="wrap-lines">{t('setup.title')}</h1><p>{t('setup.text')}</p>{data.signedIn?<button className="primary-button" onClick={()=>void setup()} disabled={saving}>{t('setup.cta')}<ArrowUpRight size={18}/></button>:<a className="primary-button" href="/login">{t('common.login')}</a>}<small>{t('setup.note')}</small></section>}
  {data&&!data.needsSetup&&<>
- {!((view==='home'||view==='live'||view==='podcasts'||view==='videos'||view==='stories')&&!author)&&<div className="page-heading"><div><h1>{view==='home'?t('heading.homeAuthor'):view==='studio'?accent(t('heading.studio')):view==='podcasts'?t('heading.podcasts'):view==='videos'?t('heading.videos'):view==='stories'?t('heading.stories'):view==='live'?t('heading.live'):t('heading.settings')}</h1><p className="heading-description">{view==='home'?t('desc.homeAuthor'):view==='studio'?t('desc.studio'):view==='podcasts'?(author?t('desc.podcastsAuthor'):t('desc.podcastsListener')):view==='videos'?(author?t('desc.videosAuthor'):t('desc.videosListener')):view==='stories'?(author?t('desc.storiesAuthor'):t('desc.storiesListener')):view==='live'?t('desc.live'):(author?t('desc.settingsAuthor'):t('desc.settingsListener'))}</p></div>{author&&view==='podcasts'&&<button className="primary-button" onClick={()=>fileInput.current?.click()}><Upload size={17}/>{t('studio.uploadEpisode')}</button>}{author&&view==='videos'&&<button className="primary-button" onClick={()=>openEditor('video')}><Plus size={18}/>{t('home.addVideo')}</button>}{author&&view==='stories'&&<button className="primary-button" onClick={()=>openEditor('story')}><Plus size={18}/>{t('studio.newStory')}</button>}</div>}
+ {!((view==='home'||view==='live'||view==='podcasts'||view==='videos'||view==='stories')&&!author)&&<div className="page-heading"><div><h1>{view==='home'?t('heading.homeAuthor'):view==='studio'?accent(t('heading.studio')):view==='podcasts'?t('heading.podcasts'):view==='videos'?t('heading.videos'):view==='stories'?t('heading.stories'):view==='live'?t('heading.live'):view==='prompter'?t('heading.prompter'):t('heading.settings')}</h1><p className="heading-description">{view==='home'?t('desc.homeAuthor'):view==='studio'?t('desc.studio'):view==='podcasts'?(author?t('desc.podcastsAuthor'):t('desc.podcastsListener')):view==='videos'?(author?t('desc.videosAuthor'):t('desc.videosListener')):view==='stories'?(author?t('desc.storiesAuthor'):t('desc.storiesListener')):view==='live'?t('desc.live'):view==='prompter'?t('desc.prompter'):(author?t('desc.settingsAuthor'):t('desc.settingsListener'))}</p></div>{author&&view==='podcasts'&&<button className="primary-button" onClick={()=>fileInput.current?.click()}><Upload size={17}/>{t('studio.uploadEpisode')}</button>}{author&&view==='videos'&&<button className="primary-button" onClick={()=>openEditor('video')}><Plus size={18}/>{t('home.addVideo')}</button>}{author&&view==='stories'&&<button className="primary-button" onClick={()=>openEditor('story')}><Plus size={18}/>{t('studio.newStory')}</button>}</div>}
  {liveError&&<div className="live-refresh-warning" role="status">{t('live.refreshFailed')}<button onClick={()=>void refreshLive()}>{t('common.refresh')}</button></div>}
  {liveStatus&&view!=='live'&&!(view==='home'&&!author)&&<button type="button" className="onair-banner onair-notice" onClick={openLive}><span className="onair-symbol"><Radio size={25}/></span><span className="onair-copy"><span className="onair-label">{live.joined&&live.activeId===liveStatus.id&&live.listening?t('live.youAreListening'):t('live.authorOnAir')}</span><strong>{liveStatus.title}</strong></span><span className="primary-button">{author?t('live.open'):live.joined&&live.activeId===liveStatus.id?(live.phase==='paused'?t('live.continueListening'):live.phase==='blocked'?t('live.enableSound'):live.connecting||live.phase==='reconnecting'?t('live.connecting'):t('live.backToLive')):t('live.listen')}<ChevronRight size={17}/></span></button>}
  {author&&live.hosting&&view!=='live'&&<div className="host-running-note">{t('live.micOnNote')}<button onClick={()=>void stopLive()}>{t('live.stop')}</button></div>}
@@ -431,6 +438,7 @@ export default function Studio(){
 
  </>}
  </section>{author?<aside className="live-info"><h3>{t('live.infoAuthor')}</h3><p><Mic size={18}/>{t('live.authorTip1')}</p><p><Volume2 size={18}/>{t('live.authorTip2')}</p><p><Headphones size={18}/>{t('live.authorTip3')}</p><div className="pilot-note"><strong>{t('live.pilotTitle')}</strong><p>{t('live.pilotText')}</p><p>{t('live.pilotNoRecord')}</p></div></aside>:null}</div>}
+ {view==='prompter'&&author&&<PrompterSection screen={prompterScreen} onReading={setPrompting}/>}
  {(view==='settings'||(view==='home'&&author))&&<div className="settings-grid">
  {/* Вход для автора. Пока владелец был залогинен всегда, ссылка была не
      нужна — и её не было нигде, кроме окна первой настройки. Когда отзыв
@@ -541,7 +549,7 @@ export default function Studio(){
      весомостью, поэтому место занимает настоящий элемент в самом низу. */}
  {view==='home'&&!author&&<div className="soft-tail" aria-hidden="true"/>}
  </main>
- {wide&&<div className="tt-beams" aria-hidden="true"><BeamsBackground><></></BeamsBackground></div>}
+ {wide&&!prompting&&<div className="tt-beams" aria-hidden="true"><BeamsBackground><></></BeamsBackground></div>}
  {/* Фон-сетка — у слушателя и не на главной. На главную её возвращали
      (размытой, потом затемнённой), и владелец решил: «верни тот фон, что был
      до этого, без этой анимации, просто обычный статичный фон». В студии фон
@@ -569,6 +577,8 @@ export default function Studio(){
  {id:'home',label:t('nav.home'),className:'bottom-nav-item bottom-nav-home tt-pressable',onClick:()=>{haptic();goto('home');},lamp:false,icon:wide?<LiquidMetalButton viewMode="icon" size={38} interactive={false} icon={<img className="brand-inside-metal" src="/brand/logo.png?v=0.4.1" width="28" height="28" alt=""/>}/>: <img className="nav-brand-mark" src="/brand/logo.png?v=0.4.1" width="30" height="30" alt=""/>},
  {id:'live',label:t('nav.live'),className:'bottom-nav-item bottom-nav-live tt-pressable',onClick:()=>{haptic();goto('live');},icon:wide?<LiquidMetalButton viewMode="icon" size={38} interactive={false} icon={<Radio size={18} color="#6FE7DE"/>}/>: <Radio size={22}/>,badge:liveStatus?<span className="bottom-nav-dot" aria-hidden="true"/>:null},
  {id:'stories',label:t('nav.stories'),className:'bottom-nav-item bottom-nav-stories tt-pressable',onClick:()=>{haptic();goto('stories');},icon:wide?<LiquidMetalButton viewMode="icon" size={38} interactive={false} icon={<BookOpen size={18} color="#6FE7DE"/>}/>: <BookOpen size={22}/>},
+ // Суфлёр — рабочее место за столом: в нижней панели телефона для него нет ни места, ни дела.
+ ...(wide?[{id:'prompter',label:t('nav.prompter'),className:'bottom-nav-item bottom-nav-prompter tt-pressable',onClick:()=>{haptic();goto('prompter');},icon:<LiquidMetalButton viewMode="icon" size={38} interactive={false} icon={<ScrollText size={18} color="#6FE7DE"/>}/>}]:[]),
  ...(author?[{id:'settings',label:t('header.settings'),className:'bottom-nav-item bottom-nav-settings tt-pressable',onClick:()=>{haptic();goto('settings');},icon:wide?<LiquidMetalButton viewMode="icon" size={38} interactive={false} icon={<SlidersHorizontal size={18} color="#6FE7DE"/>}/>: <SlidersHorizontal size={22}/>}]:[])
  ]}/> }
  </div>

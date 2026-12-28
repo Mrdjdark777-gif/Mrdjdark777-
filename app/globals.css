@@ -533,11 +533,14 @@ body:has(.podcast-player.is-mini) .main-content{padding-bottom:calc(var(--bottom
 .is-author .bottom-nav-videos{order:3}
 .is-author .bottom-nav-podcasts{order:4}
 .is-author .bottom-nav-stories{order:5}
-.is-author .bottom-nav-settings{order:6}
+.is-author .bottom-nav-prompter{order:6}
+.is-author .bottom-nav-settings{order:7}
 .is-author .main-content{padding-left:146px;padding-right:44px;padding-bottom:36px}
 @media(min-width:1600px) and (hover:hover){.is-author .main-content{padding-left:44px;padding-right:44px}}
 .is-author .library-tiles>button{border-radius:20px;background:var(--surface);border-color:var(--line)}
 .is-author .waveform>span{background:#c9776b}}
+/* Семь кнопок студии в невысоком окне ноутбука: плотнее, но все на экране. */
+@media(min-width:1024px) and (hover:hover) and (max-height:690px){.is-author .bottom-nav{gap:2px}.is-author .bottom-nav-item{min-height:0;padding:3px 4px;gap:2px}}
 /* Маленькие экраны: сокращается высота кадра и второстепенные подписи, но не
    зоны касания и не сами действия. */
 @media(max-height:700px){.listener-main .support-card{padding:10px 12px}

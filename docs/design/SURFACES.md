@@ -72,3 +72,32 @@ a surface, change this table first, then the code, then the check.
 
 All four are fixed. Each fix was verified by mutation: without it the check
 fails and names the breakage.
+
+## The author's prompter
+
+The «Суфлёр» section (`/?view=prompter`) belongs to the author only.
+
+- **PC:** a seventh item in the studio side panel, shown when `wide`. The
+  phone's bottom bar keeps its six items.
+- **Tablet by the camera:** a touch tablet gets the phone shell, so it opens the
+  prompter by link, not from the bar. The QR code in the section leads to
+  `/?view=prompter&screen=1`: the reading screen opens at once and follows the
+  PC. Without a session the page goes to `/login?to=prompter` and returns to the
+  prompter after sign-in. This adds no sign-in button for listeners.
+- **Reading screen:** `.tt-prompter` in `document.body`, above everything. While
+  it is open the studio is moved off-screen and its animated background is not
+  rendered, because both took frames from the text.
+
+How it works:
+- `lib/prompter.ts` — the script format, the time of every word and stop, the
+  path of the text. No DOM.
+- `lib/prompter-relay.ts` — the shared position in server memory. A screen keeps
+  one request open (up to 20 s) and gets a command at once.
+- `app/api/prompter/route.ts` — owner only, reads included: these are texts of
+  films that are not out yet. Never put a real script into the repository, its
+  tests or fixtures.
+- Both screens compute the place from the same time, so different letter sizes
+  still show the same word.
+
+Checked by `tests/unit/prompter.mjs`, `tests/integration/prompter.mjs` and
+`tests/browser/prompter.mjs`.

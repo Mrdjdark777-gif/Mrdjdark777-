@@ -1,6 +1,6 @@
 # Handoff: continue from the same point
 
-Updated on 20 December 2026. The last commit on `design/six-screens` is in
+Updated on 28 December 2026. The last commit on `design/six-screens` is in
 `git log`; read this file before any work.
 
 This file is for a new AI session (Claude Code or another assistant). After it,
@@ -83,6 +83,14 @@ Set-ExecutionPolicy -Scope Process Bypass -Force; $f=$null; foreach($r in 'D:\',
 
 ## Current state
 
+- 28 December: the author's prompter («Суфлёр») is a section of the studio on
+  the PC (branch `feature/prompter`, waits for the owner's approval). The owner
+  chose: an even pace that stops at the pauses, reading from the monitor and
+  from a tablet by the camera, a section of its own; following the voice was
+  offered and not chosen. The old standalone HTML prompter is imported as a
+  file. Needs a server update: migration 0013. Not checked on the owner's own
+  PC, in the Windows program or on his Tab S8 Ultra. Details:
+  `docs/design/SURFACES.md`, "The author's prompter".
 - 20 December: documentation pass for newcomers. `CONTRIBUTING.md` added (rules
   for anyone given temporary access, the first hour, a glossary); the README
   and `START-HERE.md` point to it. `docs/design/COVERS.md` re-measured on the

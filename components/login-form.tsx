@@ -21,7 +21,9 @@ export function LoginForm() {
       });
       const d = (await r.json()) as { error?: string };
       if (!r.ok) throw new Error(d.error ? t(d.error.replace(/^#/, '')) : t('login.failed'));
-      location.href = '/';
+      // Планшет пришёл за суфлёром по QR-коду: после входа ведём туда же.
+      // Адрес из ссылки не берём — только известное слово.
+      location.href = new URLSearchParams(location.search).get('to') === 'prompter' ? '/?view=prompter&screen=1' : '/';
     } catch (e) {
       setError(e instanceof Error ? e.message : t('login.failed'));
     } finally {

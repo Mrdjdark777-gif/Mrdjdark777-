@@ -51,3 +51,12 @@ export const liveRecordings=sqliteTable('live_recordings',{
  bytes:integer('bytes').notNull().default(0),createdAt:integer('created_at').notNull(),updatedAt:integer('updated_at').notNull(),
  playlist:text('playlist'),postId:text('post_id'),error:text('error'),
 });
+
+/**
+ * Сценарии суфлёра. Это рабочие тексты автора, а не публикации: наружу их не
+ * отдаёт ни один маршрут, кроме /api/prompter, а он открыт только владельцу.
+ */
+export const prompterScripts=sqliteTable('prompter_scripts',{
+ id:text('id').primaryKey(),title:text('title').notNull(),body:text('body').notNull(),
+ createdAt:integer('created_at').notNull(),updatedAt:integer('updated_at').notNull(),
+});
