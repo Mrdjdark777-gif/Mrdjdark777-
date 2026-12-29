@@ -68,9 +68,11 @@ try{
  await pc.goto(base+'/');await ready(pc);
  assert.equal(await pc.locator('.bottom-nav-item').count(),6,'в боковой панели не шесть кнопок');
  assert.equal(await pc.locator('.bottom-nav',{hasText:'Суфлёр'}).count(),0,'суфлёр снова в боковой панели');
- for(const [w,rows] of [[1920,1],[1180,1],[1100,2]]){
+ for(const [w,rows] of [[2560,1],[1920,1],[1800,1],[1600,1],[1180,1],[1100,2]]){
   await pc.setViewportSize({width:w,height:945});await sleep(250);
   const tops=await pc.locator('.home-actions .home-tile').evaluateAll(b=>b.map(x=>Math.round(x.getBoundingClientRect().top)));
+  const gap=await pc.evaluate(()=>Math.round(document.querySelector('.home-actions').getBoundingClientRect().left-document.querySelector('.bottom-nav').getBoundingClientRect().right));
+  assert.ok(gap>=16,'боковая панель студии ложится на плитки при ширине '+w+': зазор '+gap+' px');
   assert.equal(new Set(tops).size,rows,'плитки главной при ширине '+w+' не в '+rows+' ряд(а): '+tops);
  }
  await pc.setViewportSize({width:1920,height:945});
@@ -86,6 +88,8 @@ try{
  // Правка в студии и удаление выбранного: открывается тот, что остался.
  await pc.getByRole('button',{name:'Изменить сценарий'}).click();
  const box=pc.locator('.tt-pr-source');assert.match(await box.inputValue(),/Другое начало/);
+ for(const h of [945,768]){await pc.setViewportSize({width:1920,height:h});await sleep(200);const cut=await pc.evaluate(()=>{const d=document.querySelector('.editor-dialog').getBoundingClientRect(),b=[...document.querySelectorAll('.editor-actions button')].at(-1).getBoundingClientRect();return Math.round(b.bottom-d.bottom);});assert.ok(cut<=0,'в окне правки срезаны кнопки при высоте '+h+': на '+cut+' px');}
+ await pc.setViewportSize({width:1920,height:945});
  await pc.locator('.editor-dialog input').fill('Проба 2');await pc.getByRole('button',{name:'Сохранить'}).click();await title('Проба 2');
  await pc.locator('.editor-dialog').waitFor({state:'detached'});
  await pc.locator('.tt-pr-scripts li button',{hasText:'Старый'}).click();await title('Старый');
