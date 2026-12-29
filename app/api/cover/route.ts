@@ -4,6 +4,7 @@ import { broadcasts, posts } from '@/db/schema';
 import { bucket, failure, owner, requireOwner, result, setting, userId } from '@/lib/server';
 import { askedWidth, bodyOf, thumbnail, thumbTag } from '@/lib/thumbs';
 import { probeImage } from '@/lib/media-check';
+import { pictureKeys } from '@/lib/story-pictures.mjs';
 const MAX = 12 * 1024 * 1024;
 export async function POST(req: Request) {
   try {
@@ -60,6 +61,18 @@ export async function GET(req: Request) {
       // поломкой. Раньше клиент ради этого всегда просил channel art, и
       // собственная обложка эфира не показывалась никогда.
       key = b?.coverKey ?? ((await setting('channelArt')) || null); isPublic = true;
+    }
+    // Иллюстрация истории: pic:<история>:<ключ>. Чужому — только если история
+    // опубликована и картинка стоит в её тексте; автор видит её и до
+    // сохранения, пока расставляет картинки в редакторе.
+    else if (id.startsWith('pic:')) {
+      const [, post, picture] = id.split(':');
+      const wanted = 'cover/' + String(picture ?? '').toLowerCase();
+      const p = await getDb().select({ body: posts.body, published: posts.published }).from(posts).where(eq(posts.id, post ?? '')).get();
+      isPublic = !!p?.published && pictureKeys(p.body).includes(wanted);
+      if (!isPublic && (!/^cover\/[0-9a-f-]{36}$/.test(wanted) || !(await owner(req)))) return new Response('#err.notFound', { status: 404 });
+      key = wanted;
+      if (!(await bucket().head(key))) return new Response('#err.notFound', { status: 404 });
     }
     else {
       const p = await getDb().select().from(posts).where(eq(posts.id, id)).get();

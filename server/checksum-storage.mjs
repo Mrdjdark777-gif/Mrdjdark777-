@@ -24,7 +24,7 @@ const sha256 = async (file) => {
 };
 
 let had = 0, added = 0, skipped = 0;
-for (const folder of ['audio', 'cover']) {
+for (const folder of ['audio', 'cover', 'motion']) {
  let names;
  try { names = await readdir(path.join(storage, folder)); } catch { continue; }
  for (const name of names) {

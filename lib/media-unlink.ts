@@ -1,4 +1,4 @@
-import {eq,inArray,or} from 'drizzle-orm';
+import {eq,inArray,like,or} from 'drizzle-orm';
 import {getDb} from '@/db';
 import {broadcasts,posts,settings} from '@/db/schema';
 import {bucket} from '@/lib/server';
@@ -27,7 +27,9 @@ export async function unlinkIfUnused(key:string|null|undefined){
 export async function stillReferenced(key:string){
  const db=getDb();
  if(await db.select({id:posts.id}).from(posts)
-  .where(or(eq(posts.audioKey,key),eq(posts.coverKey,key))).get())return true;
+  .where(or(eq(posts.audioKey,key),eq(posts.coverKey,key),
+   // Иллюстрация: ссылка стоит внутри текста истории (lib/story-pictures.mjs).
+   ...(/^(cover|motion)\//.test(key)?[like(posts.body,'%'+key.slice(key.indexOf('/')+1)+'%')]:[]))).get())return true;
  if(await db.select({id:broadcasts.id}).from(broadcasts)
   .where(eq(broadcasts.coverKey,key)).get())return true;
  // Список настроек с картинками — общий со скриптами обслуживания,

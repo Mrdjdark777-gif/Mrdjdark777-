@@ -1,0 +1,12 @@
+/* Иллюстрации истории в редакторе: список картинок с местом каждой. */
+.story-pictures ul{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.story-pictures li{display:flex;gap:12px;align-items:flex-start;padding:10px;border-radius:12px;border:1px solid var(--line-strong);background:var(--surface-2)}
+.story-pictures li>img{flex:none;width:92px;height:92px;object-fit:cover;border-radius:8px;background:#101116}
+.story-picture-copy{flex:1;min-width:0;display:grid;gap:8px}
+.story-pictures select{width:100%;min-height:44px;padding:0 10px;border-radius:9px;border:1px solid var(--line-strong);background:#15191b;color:inherit;font:inherit;font-size:14px}
+.story-picture-copy p{margin:0;font-size:13px;line-height:1.45;color:var(--muted-foreground);overflow-wrap:anywhere}
+.story-picture-actions{display:flex;align-items:center;gap:6px}
+.story-picture-actions small{padding:3px 9px;border-radius:999px;background:var(--teal-soft);color:var(--teal);font-size:12px}
+.story-picture-actions .quiet-button{min-height:44px;min-width:44px}
+.story-picture-actions .quiet-button:last-child{margin-left:auto}
+.story-pictures>.secondary-button{justify-self:start;min-height:44px}

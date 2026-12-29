@@ -8,28 +8,33 @@ const root=process.cwd(),dir=await mkdtemp(path.join(root,'.test-tmp-backup-')),
 try{
  const sum=text=>createHash('sha256').update(text).digest('hex');
  const db=new Database(dbPath);
- db.exec('CREATE TABLE posts(id TEXT PRIMARY KEY,audio_key TEXT,cover_key TEXT)');
+ db.exec('CREATE TABLE posts(id TEXT PRIMARY KEY,audio_key TEXT,cover_key TEXT,kind TEXT,body TEXT)');
  db.exec('CREATE TABLE broadcasts(id TEXT PRIMARY KEY,cover_key TEXT)');
  db.exec('CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT)');
- db.prepare('INSERT INTO posts VALUES(?,?,?)').run('episode','audio/abc-123','cover/c0de-0001');
+ db.prepare('INSERT INTO posts(id,audio_key,cover_key) VALUES(?,?,?)').run('episode','audio/abc-123','cover/c0de-0001');
+ // Живая иллюстрация истории: рисунок и петля, ссылка — метка в тексте.
+ const art='0f8c1d2e-1111-4222-8333-444455556666';
+ db.prepare("INSERT INTO posts(id,kind,body) VALUES('tale','story',?)").run(`Текст.\n\n[[иллюстрация глава ${art} 1600x900 живая]]`);
  db.prepare('INSERT INTO broadcasts VALUES(?,?)').run('show','cover/c0de-0002');
  db.prepare('INSERT INTO settings VALUES(?,?)').run('channelArt','cover/c0de-0003');
  db.close();
- await mkdir(path.join(dir,'storage/audio'),{recursive:true});await mkdir(path.join(dir,'storage/cover'),{recursive:true});
+ await mkdir(path.join(dir,'storage/audio'),{recursive:true});await mkdir(path.join(dir,'storage/cover'),{recursive:true});await mkdir(path.join(dir,'storage/motion'),{recursive:true});
  const put=async(key,text,type)=>{await writeFile(path.join(dir,'storage',key),text);await writeFile(path.join(dir,'storage',key+'.meta.json'),JSON.stringify({size:Buffer.byteLength(text),contentType:type,etag:sum(text),sha256:sum(text)}));};
  await put('audio/abc-123','test','audio/mpeg');
  await put('cover/c0de-0001','picture-one','image/png');
  await put('cover/c0de-0002','picture-two','image/png');
  await put('cover/c0de-0003','picture-three','image/png');
+ await put('cover/'+art,'still','image/jpeg');
+ await put('motion/'+art,'loop','video/mp4');
  execFileSync(process.execPath,['server/verify-backup.mjs',dir],{cwd:root,stdio:'pipe'});
 
  // Обложки теряются так же тихо, как звук, а замечают это уже на
  // восстановленном сервере с пустыми карточками. Каждая ссылка проверяется.
  // Обложка выпуска — содержимое: её пропажа отвергает копию.
- for(const [key,who] of [['cover/c0de-0001','выпуска']]){
+ for(const [key,who] of [['cover/c0de-0001','выпуска'],['cover/'+art,'истории внутри текста'],['motion/'+art,'живой иллюстрации']]){
   const kept=path.join(dir,'storage',key),aside=kept+'.aside';
   await rename(kept,aside);
-  assert.throws(()=>execFileSync(process.execPath,['server/verify-backup.mjs',dir],{cwd:root,stdio:'pipe'}),/Missing cover/,'пропавшая обложка '+who+' должна ронять проверку');
+  assert.throws(()=>execFileSync(process.execPath,['server/verify-backup.mjs',dir],{cwd:root,stdio:'pipe'}),/Missing (cover|motion)/,'пропавшая картинка '+who+' должна ронять проверку');
   await rename(aside,kept);
  }
  // Обложка эфира и оформление канала без живого хранилища считаются висячими
@@ -85,7 +90,7 @@ try{
  assert.match(backfill('--apply'),/Дописано: 1/);
  const after=execFileSync(process.execPath,['server/verify-backup.mjs',dir],{cwd:root,encoding:'utf8'});
  assert.ok(!/predate checksums/.test(after),'после досчёта файлов без суммы остаться не должно');
- assert.match(after,/4 files matched their checksum/);
+ assert.match(after,/6 files matched their checksum/);
  await put('cover/c0de-0001','picture-one','image/png');
  execFileSync(process.execPath,['server/verify-backup.mjs',dir],{cwd:root,stdio:'pipe'});
  // Restore into a separate directory, then verify that the copied DB and audio agree.

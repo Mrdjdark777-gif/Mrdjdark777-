@@ -25,6 +25,7 @@ import {createReadStream} from 'node:fs';
 import {readFile,lstat,realpath} from 'node:fs/promises';
 import path from 'node:path';
 import { MEDIA_SETTING_KEYS } from '../lib/media-refs.mjs';
+import {pictureKeys} from '../lib/story-pictures.mjs';
 const folder=process.argv[2];if(!folder||!path.isAbsolute(folder))throw new Error('Supply an absolute backup directory.');
 // Сколько выпусков со звуком было в живой базе на момент копирования. Без этой
 // сверки бэкап пустой базы проходит проверку молча — печатает «0» и выглядит
@@ -35,7 +36,7 @@ const liveStorage=process.argv[4]?path.resolve(process.argv[4]):null;
 const dangling=[];
 const root=await realpath(folder),db=new Database(path.join(root,'truethrills.db'),{readonly:true,fileMustExist:true});
 
-const KEY=/^(audio|cover)\/(?:live-)?[a-f0-9-]+$/i;
+const KEY=/^(audio|cover|motion)\/(?:live-)?[a-f0-9-]+$/i;
 async function sha256(file){
  const hash=createHash('sha256');
  for await(const chunk of createReadStream(file))hash.update(chunk);
@@ -51,6 +52,7 @@ async function checkFile(key,owner,kind,optional=false){
  if(!KEY.test(key))throw new Error('Invalid '+kind+' key for '+owner);
  if(kind==='audio'&&!key.startsWith('audio/'))throw new Error('Audio key outside audio/ for '+owner);
  if(kind==='cover'&&!key.startsWith('cover/'))throw new Error('Cover key outside cover/ for '+owner);
+ if(kind==='motion'&&!key.startsWith('motion/'))throw new Error('Motion key outside motion/ for '+owner);
  const file=path.join(root,'storage',key),meta=file+'.meta.json';
  if(await missing(file)){
   // Без живого хранилища различить нечем: звук и обложки выпусков считаем
@@ -67,6 +69,7 @@ async function checkFile(key,owner,kind,optional=false){
  const type=String(data.contentType||'');
  if(kind==='audio'&&!type.startsWith('audio/'))throw new Error('Invalid audio metadata for '+owner);
  if(kind==='cover'&&!type.startsWith('image/'))throw new Error('Invalid cover metadata for '+owner);
+ if(kind==='motion'&&!type.startsWith('video/'))throw new Error('Invalid motion metadata for '+owner);
  if(!data.sha256)return false;
  if(await sha256(file)!==data.sha256)throw new Error('Checksum mismatch for '+owner+' ('+key+') — the file is damaged, do not rely on this backup.');
  return true;
@@ -83,6 +86,8 @@ try{
  // быть. Отсутствие колонки — не повреждение; отсутствие файла — повреждение.
  const covers=[];
  if(hasColumn('posts','cover_key'))for(const row of db.prepare('SELECT id,cover_key FROM posts WHERE cover_key IS NOT NULL').all())covers.push([row.cover_key,'post '+row.id]);
+ // Иллюстрации историй — такое же содержимое, как обложка выпуска.
+ if(hasColumn('posts','body'))for(const row of db.prepare("SELECT id,body FROM posts WHERE kind='story'").all())for(const key of pictureKeys(row.body))covers.push([key,'picture in post '+row.id]);
  if(hasTable('broadcasts')&&hasColumn('broadcasts','cover_key'))for(const row of db.prepare('SELECT id,cover_key FROM broadcasts WHERE cover_key IS NOT NULL').all())covers.push([row.cover_key,'broadcast '+row.id]);
  // Настройки с картинками перечислены в lib/media-refs.mjs. Раньше здесь
  // стоял только channelArt, и копия без картинки круга покоя проходила
@@ -98,7 +103,7 @@ try{
   // и картинки настроек — ссылки, которые могут пережить свой файл, но
   // пропажу всё равно нужно назвать вслух, а не молча зачесть как успех.
   const soft=owner.startsWith('setting ')||owner.startsWith('broadcast ');
-  const state=await checkFile(key,owner,'cover',soft);
+  const state=await checkFile(key,owner,key.startsWith('motion/')?'motion':'cover',soft);
   if(state===true)checked++;else if(state===false)legacy++;
  }
 

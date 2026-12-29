@@ -5,6 +5,7 @@ import { getDb } from '@/db';
 import { broadcasts, liveRecordings, posts, settings } from '@/db/schema';
 import { BODY_SMALL, BODY_STORY, bucket, failure, originCheck, owner, readJson, requireOwner, result, setting, userId } from '@/lib/server';
 import { unlinkIfUnused } from '@/lib/media-unlink';
+import { PICTURES_MAX, pictureKeys, withoutPictures } from '@/lib/story-pictures.mjs';
 import { LIVE_BUSY_STATES } from '@/lib/live-states.mjs';
 import { parseDonations, parseLinks, parseVideo } from '@/lib/video';
 /**
@@ -31,7 +32,7 @@ export async function GET(req: Request){try{
    return result({item:p});
   }
   const items=(await db.select().from(posts).where(isOwner?undefined:eq(posts.published,1)).orderBy(desc(posts.createdAt)))
-   .map(({body,...p})=>({...p,...(p.kind==='story'?{excerpt:body.slice(0,EXCERPT)}:{})}));
+   .map(({body,...p})=>({...p,...(p.kind==='story'?{excerpt:withoutPictures(body.slice(0,EXCERPT+1200)).slice(0,EXCERPT)}:{})}));
   const usage=isOwner?await db.select().from(settings).where(like(settings.key,'usage:%')):[];
   const counts=new Map(usage.map(row=>[row.key.slice(6),Number(row.value)||0]));
   const live=await db.select({id:broadcasts.id,title:broadcasts.title,description:broadcasts.description,heartbeat:broadcasts.heartbeat,startedAt:liveRecordings.createdAt,coverKey:broadcasts.coverKey}).from(broadcasts).leftJoin(liveRecordings,eq(liveRecordings.id,broadcasts.id)).where(eq(broadcasts.active,1)).orderBy(desc(broadcasts.heartbeat)).get();
@@ -139,13 +140,17 @@ export async function POST(req: Request){try{
       await db.delete(posts).where(eq(posts.id,p.id));
       await unlinkIfUnused(p.audioKey);
       await unlinkIfUnused(p.coverKey);
+      if(p.kind==='story')for(const key of pictureKeys(p.body))await unlinkIfUnused(key);
     }return result({ok:true});
   }
   if(d.action==='visibility'){const p=await db.update(posts).set({published:d.published?1:0}).where(eq(posts.id,String(d.id))).returning().get();if(p?.published)notifyPost(p,req);return result({ok:true});}
   const title=String(d.title??'').trim(),kind=String(d.kind??'');
   if(!title||title.length>160)throw new Error('#err.titleLength');
   if(!['podcast','story','video'].includes(kind))throw new Error('#err.badKind');
-  const body=String(d.body??'');if(body.length>150000)throw new Error('#err.storyTooLong');if(kind==='story'&&!body.trim())throw new Error('#err.storyEmpty');
+  const body=String(d.body??'');if(body.length>150000)throw new Error('#err.storyTooLong');if(kind==='story'&&!withoutPictures(body).trim())throw new Error('#err.storyEmpty');
+  // Метка без файла показала бы читателю пустое место: говорим об этом автору.
+  if(kind==='story'){const pictures=pictureKeys(body);if(pictures.filter(key=>key.startsWith('cover/')).length>PICTURES_MAX)throw new Error('#err.picturesMany');
+   for(const key of pictures){const obj=await bucket().head(key);if(!obj||obj.customMetadata?.owner!==userId(req))throw new Error('#err.pictureMissing');}}
   let videoUrl:string|null=null;
   if(kind==='video'){
     videoUrl=String(d.videoUrl??'').trim();

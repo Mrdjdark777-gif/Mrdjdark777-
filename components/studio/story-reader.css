@@ -3,10 +3,10 @@
 .tt-reader{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;
  background:var(--tt-paper);color:var(--tt-ink);overscroll-behavior:contain;
  -webkit-user-select:none;user-select:none}
-.tt-reader-day{--tt-paper:#f4f1ea;--tt-ink:#20211f;--tt-soft:#6c6a63;--tt-panel:#fffdf8;--tt-edge:#00000014}
-.tt-reader-sepia{--tt-paper:#efe0c6;--tt-ink:#3a2d1c;--tt-soft:#7c6a4f;--tt-panel:#f7ecd8;--tt-edge:#00000012}
-.tt-reader-night{--tt-paper:#14181a;--tt-ink:#dfe6e5;--tt-soft:#93a2a2;--tt-panel:#1b2124;--tt-edge:#ffffff14}
-.tt-reader-black{--tt-paper:#000;--tt-ink:#c9d2d1;--tt-soft:#7e8a8a;--tt-panel:#0b0e0f;--tt-edge:#ffffff12}
+.tt-reader-day{--tt-paper:#f4f1ea;--tt-ink:#20211f;--tt-soft:#6c6a63;--tt-panel:#fffdf8;--tt-edge:#00000014;--tt-accent:#12746b}
+.tt-reader-sepia{--tt-paper:#efe0c6;--tt-ink:#3a2d1c;--tt-soft:#7c6a4f;--tt-panel:#f7ecd8;--tt-edge:#00000012;--tt-accent:#8a5524}
+.tt-reader-night{--tt-paper:#14181a;--tt-ink:#dfe6e5;--tt-soft:#93a2a2;--tt-panel:#1b2124;--tt-edge:#ffffff14;--tt-accent:#6FE7DE}
+.tt-reader-black{--tt-paper:#000;--tt-ink:#c9d2d1;--tt-soft:#7e8a8a;--tt-panel:#0b0e0f;--tt-edge:#ffffff12;--tt-accent:#5fcfc6}
 
 /* Страницы делает сам браузер: текст льётся в колонки шириной ровно в полосу
    чтения, а лента сдвигается на целую колонку. Переносы, абзацы и висячие
@@ -31,7 +31,7 @@
    пустой полосой сверху. */
 .tt-reader-page{position:absolute;top:calc(var(--tt-reader-top,112px) + 12px);
  bottom:calc(58px + env(safe-area-inset-bottom));text-align:left;
- display:flex;flex-direction:column;justify-content:center}
+ display:flex;flex-direction:column;justify-content:flex-start}
 /* Снизу оставляем место номеру страницы в углу: он показывается как раз при
    убранных панелях, и налезать на него полосе чтения нельзя. */
 .tt-reader[data-chrome=off] .tt-reader-page{
@@ -52,7 +52,7 @@
  visibility:hidden;pointer-events:none}
 /* Строка стоит на своём месте сетки: высоту ей задаёт скрипт целым числом
    строк, а текст в этой высоте выравнивается по середине. Ровно так же строка
-   ложится на холст — с textBaseline «middle» посреди своей высоты. Разойдись
+   ложится на холст: базовая линия там посчитана по тому же правилу. Разойдись
    эти два правила, и на первом кадре оборота буквы дрогнули бы.
 
    white-space:pre — потому что переносить здесь уже нечего: строка нарезана
@@ -60,6 +60,19 @@
 .tt-reader-line{display:flex;align-items:center;white-space:pre}
 .tt-reader-line.is-title{letter-spacing:-.02em}
 .tt-reader-line.is-intro{color:var(--tt-soft)}
+.tt-reader-line.is-num{color:var(--tt-accent)}
+.tt-reader-line.is-center{justify-content:center;text-align:center}
+/* Иллюстрация. Место и вырез считает скрипт — те же числа идут на холст
+   оборота, поэтому здесь ни object-fit, ни долей: только рамка и картинка. */
+.tt-reader-line.is-pic{position:relative;flex:none}
+.tt-reader-picture{position:absolute;overflow:hidden;border-radius:6px;background:color-mix(in srgb,var(--tt-soft) 8%,transparent)}
+.tt-reader-picture.is-edge{border-radius:0}
+.tt-reader-picture :is(img,canvas,video){position:absolute;max-width:none;display:block;pointer-events:none}
+/* Движение проступает поверх своего же первого кадра. */
+.tt-reader-picture video{opacity:0;transition:opacity .35s linear;object-fit:fill}
+.tt-reader-picture video[data-on=yes]{opacity:1}
+.tt-reader-picture.is-fade::after{content:'';position:absolute;inset:70% 0 -1px;
+ background:linear-gradient(to bottom,color-mix(in srgb,var(--tt-paper) 0%,transparent),var(--tt-paper))}
 /* Холст изгиба лежит во всю сцену и виден только во время оборота. Он стоит в
    дереве всегда: собирать программу шейдера на каждое нажатие — это подвисание
    на первом кадре. */
@@ -97,6 +110,8 @@
  font-size:12px;font-variant-numeric:tabular-nums;color:var(--tt-soft);pointer-events:none;
  transition:opacity .2s}
 .tt-reader[data-chrome=on] .tt-reader-folio{opacity:0}
+/* Под иллюстрацией на всю страницу номер не печатают — как в книге. */
+.tt-reader-folio[data-over]{opacity:0}
 
 .tt-reader-top,.tt-reader-bottom{position:absolute;left:0;right:0;z-index:2;display:flex;align-items:center;gap:6px;
  background:color-mix(in srgb,var(--tt-panel) 92%,transparent);backdrop-filter:blur(8px);
