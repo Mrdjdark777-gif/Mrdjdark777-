@@ -64,10 +64,13 @@ try{
  // Прямая ссылка: возвращаться некуда — главная.
  const direct=await open({width:390,height:844},{locale:'en-US'});
  await direct.goto(base+'/privacy?lang=en');await direct.locator('.legal-back').click();await ready(direct);assert.equal(await view(direct),'home','по прямой ссылке стрелка ведёт не на главную');
- // Английский есть только у политики: вкладка правил говорит, на каком языке они откроются.
- await direct.goto(base+'/privacy?lang=en');assert.match(await direct.locator('.legal-tabs a').nth(1).innerText(),/Terms\s+Русский/);await shot(direct,'legal-en');
- await direct.locator('.legal-tabs a').nth(1).click();await heading(direct,'Правила и условия');
- assert.equal(await direct.locator('.legal-lang-list a',{hasText:'English'}).count(),0,'у правил предлагается английский, которого нет');
+ // Каждый документ открывается на каждом языке, и язык переходит с вкладки на вкладку.
+ for(const [code,privacy,rules] of [['ru','Политика','Правила'],['uk','Політика','Правила'],['ro','Politica','Reguli'],['it','Informativa','Termini'],['en','Privacy Policy','Terms and Conditions']]){
+  await direct.goto(base+'/privacy?lang='+code);await heading(direct,privacy);
+  await direct.locator('.legal-tabs a').nth(1).click();await heading(direct,rules);if(code==='en')await shot(direct,'legal-en');
+  assert.equal(await direct.locator('main.legal-page').getAttribute('lang'),code,'правила на '+code+' открылись на другом языке');
+  assert.equal(await direct.locator('.legal-lang-list a').count(),5,'в списке не пять языков');
+ }
 
  // Вид: кнопки не мельче 48 px, ничего не вылезает вбок, даты нет, строка на месте при прокрутке.
  for(const width of [320,390]){

@@ -18,7 +18,7 @@
  */
 import {chromium} from 'playwright';
 import {spawn,execFileSync} from 'node:child_process';
-import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {copyFile,mkdtemp,rm,readFile} from 'node:fs/promises';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 
@@ -45,6 +45,12 @@ try{
  for(const [i,t] of ['Плот','Северный ветер','Тишина','Перевал','Ночь под скалой'].entries())await post({kind:'podcast',audioCategory:['audio_story','podcast','music'][i%3],title:t,description:'Описание.',audioKey:await audio(),duration:seconds,published:true,coverKey:await cover(['tile-forest.jpg','tile-mountains.jpg','tall-lake.jpg'][i%3])});
  await post({kind:'story',title:'Записки из ледяной пустыни',description:'Рассказ.',body:'Первый абзац истории.\n\nВторой абзац.',published:true,coverKey:await cover('tile-mountains.jpg')});
  await post({kind:'video',title:'Наедине с горами',description:'Видео.',videoUrl:'https://www.youtube.com/watch?v=dQw4w9WgXcQ',published:true,coverKey:await cover('tile-waterfall.jpg')});
+
+ // Запись эфира, как её публикует воркер: без неё архив пуст и смотреть на вкладке «Эфир» нечего.
+ {const k=await audio(),ak='audio/live-'+crypto.randomUUID();
+  await copyFile(path.join(env.STORAGE_DIR,k),path.join(env.STORAGE_DIR,ak));
+  await copyFile(path.join(env.STORAGE_DIR,k+'.meta.json'),path.join(env.STORAGE_DIR,ak+'.meta.json')).catch(()=>{});
+  await post({kind:'podcast',audioCategory:'podcast',title:'Эфир у костра',description:'Запись эфира.',audioKey:ak,duration:seconds,published:true});}
 
  browser=await chromium.launch({executablePath:process.env.TT_BROWSER_EXECUTABLE||undefined});
  const ready=async page=>{await page.waitForLoadState('networkidle').catch(()=>{});await page.waitForFunction(()=>!document.querySelector('.splash'),null,{timeout:15000}).catch(()=>{});await page.waitForTimeout(400);};
@@ -92,6 +98,12 @@ try{
    if(s.exe)check(!st.footApp,at+'в подвале программы для ПК предлагается скачать приложение');
    if(s.exe&&s.owner)check(st.shellMenu,at+'в программе для ПК нет меню программы');
    check(st.scroll<=1,at+'страница шире экрана на '+st.scroll+'px');
+   // Дату публикации видит только автор в карточках студии (владелец, 29 декабря).
+   if(v==='live'&&!s.owner&&!s.deskNav){await page.locator('.live-archive-card').click();await page.locator('.live-archive-row').first().waitFor({timeout:5000}).catch(()=>{});}
+   {const text=await page.evaluate(()=>document.body.innerText),date=text.match(/.{0,30}\d{1,2}[./]\d{1,2}[./]\d{2,4}.{0,10}/)?.[0];
+    if(!s.owner)check(!date,at+'зритель видит дату публикации: «'+date+'»');
+    else if(['podcasts','videos','stories'].includes(v))check(date,at+'автор не видит дату публикации в своей карточке');
+    if(!s.owner&&v==='live')check(text.includes('Эфир у костра'),at+'в архиве нет записи эфира — дату проверять не на чем');}
    check(st.spill.length===0,at+'кнопки карточки за её краем: '+st.spill.join(', '));
   }
   check(errors.length===0,s.name+': ошибки страницы: '+errors.join('; '));
@@ -127,5 +139,5 @@ try{
   await ctx.close();
  }
  assert.deepEqual(problems,[],'\n'+problems.join('\n'));
- console.log('PASS: поверхности разграничены — телефон и планшет: телефонный каркас; ПК-слушатель и программа для ПК без входа: сайт «Студия звука» (в программе без «Скачать приложение»); автор на ПК и в программе: студия с боковой панелью; автор с телефона: нижняя панель; шесть разделов на каждой без прокрутки вбок и без ошибок; читалка, видео и поддержка на ПК поверх меню и закрываются');
+ console.log('PASS: поверхности разграничены, дату публикации видит только автор — телефон и планшет: телефонный каркас; ПК-слушатель и программа для ПК без входа: сайт «Студия звука» (в программе без «Скачать приложение»); автор на ПК и в программе: студия с боковой панелью; автор с телефона: нижняя панель; шесть разделов на каждой без прокрутки вбок и без ошибок; читалка, видео и поддержка на ПК поверх меню и закрываются');
 }finally{await browser?.close();server.kill();await rm(dir,{recursive:true,force:true});}

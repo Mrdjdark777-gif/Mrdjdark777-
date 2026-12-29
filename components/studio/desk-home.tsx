@@ -47,12 +47,13 @@ export type DeskPost=ScenePost&{audioKey?:string|null;audioCategory?:string|null
  *  плитке это «смотрится грязно») — оно в плеере и на обложке главной.
  *
  *  note — архив эфиров (14 октября владелец: «чтоб были видны обложки,
- *  описание»): под названием две строки описания, в подписи — дата записи
- *  и длительность. Без описания строки нет. */
+ *  описание»): под названием две строки описания. Без описания строки нет.
+ *
+ *  Даты публикации зрителю не показываем нигде (владелец, 29 декабря: «это
+ *  должна знать только система, чтоб могла правильно всё упорядочить»): по ней
+ *  идёт порядок, а видит её только автор в своих карточках. */
 export function DeskTile<T extends DeskPost>({post,onOpen,note=false}:{post:T;onOpen:(p:T)=>void;note?:boolean}){
- const {t,tag}=useT();
- const day=new Date(post.createdAt).toLocaleDateString(tag);
- const meta=note?day+(post.duration>0?' · '+clock(post.duration):''):post.duration>0?clock(post.duration):day;
+ const {t}=useT();
  const about=note?(post.description??'').trim():'';
  // Запись эфира без выбранного автором типа — так и подписана, а не «Подкаст».
  const kind=post.kind==='podcast'&&isLiveArchive(post.audioKey)&&!audioCategoryOf(post.audioCategory)?'post.liveArchive':kindTagKey(post);
@@ -63,7 +64,7 @@ export function DeskTile<T extends DeskPost>({post,onOpen,note=false}:{post:T;on
     <span className="desk-tag">{t(kind)}</span>
     <span className="desk-tile-play" aria-hidden="true"><Play size={16} fill="currentColor"/></span>
    </span>
-   <span className="desk-tile-copy"><strong>{post.title}</strong>{about&&<span className="desk-tile-note">{about}</span>}<span className="desk-tile-meta">{meta}</span></span>
+   <span className="desk-tile-copy"><strong>{post.title}</strong>{about&&<span className="desk-tile-note">{about}</span>}{post.duration>0&&<span className="desk-tile-meta">{clock(post.duration)}</span>}</span>
   </button>
  </article>;
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Политика и правила выходят на четырёх языках, и это один документ, а не
- * четыре разных. Перевод, в котором потерялся абзац про удаление данных или
+ * Политика и правила выходят на пяти языках, и это один документ, а не
+ * пять разных. Перевод, в котором потерялся абзац про удаление данных или
  * пункт про детей, — это другое обещание другому человеку, и заметить такое
  * глазами нельзя: страницы никто не читает целиком.
  *
@@ -16,7 +16,7 @@ import {readFileSync} from 'node:fs';
 // же, как это делает приложение, а не изображаем сборку руками.
 const {outputFiles}=await build({stdin:{contents:"export {LOCALES} from './lib/i18n';export * from './lib/legal';",resolveDir:process.cwd()},
  bundle:true,write:false,format:'esm',platform:'node',alias:{'@':process.cwd()}});
-const {LOCALES,legalPack,partyReady,fill,englishPrivacy,privacyDoc,privacyLanguage}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
+const {LOCALES,DOC_LANGUAGES,legalPack,partyReady,fill,docLanguage}=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].text).toString('base64'));
 
 const shape=doc=>({
  sections:doc.sections.length,
@@ -28,7 +28,8 @@ const marks=doc=>[...JSON.stringify(doc).matchAll(/\{(controller|contact|site)\}
 
 const NO_DATE=/вверху страницы|вгорі сторінки|partea de sus a paginii|cima alla pagina|top of the page/i;
 const base=legalPack('ru');
-for(const locale of LOCALES){
+assert.deepEqual([...DOC_LANGUAGES].sort(),[...LOCALES,'en'].sort(),'документы есть не на всех языках приложения и английском');
+for(const locale of DOC_LANGUAGES){
  const pack=legalPack(locale);
  for(const kind of ['privacy','rules']){
   assert.deepEqual(shape(pack[kind]),shape(base[kind]),`${locale}: «${kind}» расходится по устройству с русским`);
@@ -57,49 +58,32 @@ assert.equal(partyReady({controller:'Кто-то',contact:'  ',site:''}),false,'
 
 // Обещания, которые проверяются кодом, обязаны стоять в документе на всех
 // языках: тридцать дней хранения комментариев и право на удаление профиля.
-for(const locale of LOCALES){
+for(const locale of DOC_LANGUAGES){
  const text=JSON.stringify(legalPack(locale).privacy);
- assert.match(text,/30|тридцат|трид|treizeci|trenta/i,`${locale}: в политике не назван срок хранения комментариев`);
+ assert.match(text,/30|тридцат|трид|treizeci|trenta|thirty/i,`${locale}: в политике не назван срок хранения комментариев`);
  assert.match(text,/{contact}/,`${locale}: в политике нет адреса для запросов`);
 }
 // Политика — по ст. 13 GDPR (14 октября): на всех языках названы основания
 // обработки, все получатели данных, передача за границу и право на жалобу.
 // Если перевод потерял получателя или основание, человек на этом языке
 // получает неполную политику, — это ловится здесь, а не глазами.
-for(const locale of LOCALES){
+for(const locale of DOC_LANGUAGES){
  const text=JSON.stringify(legalPack(locale).privacy);
  for(const must of ['GDPR','6(1)(a)','6(1)(f)','Firebase','Oracle','youtube-nocookie','Data Privacy Framework','{controller}','{site}'])
   assert.ok(text.includes(must)||text.includes(must.replace('6(1)(','6 alin. (1) lit. (')),`${locale}: в политике нет обязательного «${must}»`);
  assert.ok(legalPack(locale).privacy.sections.length>=15,`${locale}: в политике меньше пятнадцати разделов ст. 13 GDPR`);
 }
-// Английская политика (12 декабря, для Galaxy Store) — перевод той же
-// политики, а не отдельный текст: те же разделы и пункты, те же подстановки,
-// те же обязательные получатели и основания. Правил на английском
-// нет, и английский открывается только явно — по ?lang=en.
-{
- const en=englishPrivacy.privacy,ruPrivacy=base.privacy;
- assert.deepEqual(shape(en),shape(ruPrivacy),'en: политика расходится по устройству с русской');
- assert.equal(marks(en),marks(ruPrivacy),'en: политика расходится по подстановкам');
- assert.doesNotMatch(JSON.stringify(en),NO_DATE,'en: документ отсылает к дате изменения, которой на странице нет');
- assert.deepEqual(en.sections.map(s=>s.heading.split('.')[0]),ruPrivacy.sections.map(s=>s.heading.split('.')[0]),'en: нумерация разделов разошлась с русской');
- assert.ok(en.title.trim().length>3&&en.intro.trim().length>40,'en: нет заголовка или вступления');
- for(const section of en.sections)for(const line of [...(section.paragraphs??[]),...(section.bullets??[])])
-  assert.ok(line.trim().length>10,`en: слишком короткая строка в «${section.heading}»: ${line}`);
- const text=JSON.stringify(en);
- for(const must of ['GDPR','6(1)(a)','6(1)(f)','Firebase','Oracle','youtube-nocookie','Data Privacy Framework','{controller}','{site}','{contact}'])
-  assert.ok(text.includes(must),`en: в политике нет обязательного «${must}»`);
- assert.match(text,/thirty|30/i,'en: в политике не назван срок хранения комментариев');
- assert.doesNotMatch(text,/[А-Яа-яЁё]/,'en: в английской политике осталась кириллица');
- // Выбор языка: явный ?lang= сильнее телефона, неизвестный — не в счёт.
- assert.equal(privacyLanguage('en','ru'),'en','по ?lang=en должна открываться английская политика — эту ссылку даём Galaxy Store');
- assert.equal(privacyLanguage(['en','ru'],'it'),'en','повторённый ?lang= — берётся первый');
- assert.equal(privacyLanguage('it','ru'),'it','с английской страницы можно вернуться на любой из четырёх языков');
- assert.equal(privacyLanguage(undefined,'uk'),'uk','без ?lang= — язык телефона, как раньше');
- assert.equal(privacyLanguage('de','ro'),'ro','неизвестный язык не ломает страницу');
- assert.equal(privacyDoc('en'),en,'по английскому языку показывается не английская политика');
- assert.equal(privacyDoc('ru'),ruPrivacy,'по русскому языку показывается не русская политика');
-}
-console.log('PASS: политика и правила совпадают по устройству на всех четырёх языках; незаполненные подстановки остаются видимыми, а документ без ответственного и адреса не считается действующим');
+// Нумерация разделов общая: «п. 11 условий» — один и тот же пункт на любом языке.
+for(const locale of DOC_LANGUAGES)for(const kind of ['privacy','rules'])
+ assert.deepEqual(legalPack(locale)[kind].sections.map(s=>s.heading.split('.')[0]),base[kind].sections.map(s=>s.heading.split('.')[0]),`${locale}: нумерация разделов «${kind}» разошлась с русской`);
+assert.doesNotMatch(JSON.stringify(legalPack('en')),/[А-Яа-яЁё]/,'en: в английских документах осталась кириллица');
+// Выбор языка: явный ?lang= сильнее телефона, неизвестный — не в счёт.
+assert.equal(docLanguage('en','ru'),'en','по ?lang=en должен открываться английский — эту ссылку даём Galaxy Store');
+assert.equal(docLanguage(['en','ru'],'it'),'en','повторённый ?lang= — берётся первый');
+assert.equal(docLanguage('it','ru'),'it','с английской страницы можно вернуться на любой из четырёх языков');
+assert.equal(docLanguage(undefined,'uk'),'uk','без ?lang= — язык телефона, как раньше');
+assert.equal(docLanguage('de','ro'),'ro','неизвестный язык не ломает страницу');
+console.log('PASS: политика и правила совпадают по устройству на всех пяти языках; незаполненные подстановки остаются видимыми, а документ без ответственного и адреса не считается действующим');
 
 /**
  * Обещание о резервных копиях сверяется с тем, что делает сервер.

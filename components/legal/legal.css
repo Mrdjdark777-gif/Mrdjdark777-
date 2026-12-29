@@ -25,9 +25,8 @@
  color:#eef3f2;font-size:16px;text-decoration:none}
 .legal-lang-list a[aria-current]{background:#123330;color:#8FEFE8;font-weight:600}
 .legal-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0 26px;padding:4px;border:1px solid #2c3a38;border-radius:16px;background:#161d20}
-.legal-tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;padding:4px 8px;border-radius:12px;
+.legal-tabs a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:4px 8px;border-radius:12px;
  color:#b9c6c3;font-size:15px;font-weight:600;line-height:1.2;text-align:center;text-decoration:none}
-.legal-tabs a small{font-size:12px;font-weight:500;color:#9fb0ac}
 .legal-tabs a[aria-current]{background:#6FE7DE;color:#08201E}
 .legal-nav :is(a,button):focus-visible,.legal-tabs a:focus-visible{outline:2px solid #6FE7DE;outline-offset:2px}
 @media(hover:hover){.legal-back:hover,.legal-lang-button:hover{border-color:#6FE7DE}.legal-lang-list a:not([aria-current]):hover{background:#243033}.legal-tabs a:not([aria-current]):hover{color:#eef3f2}}

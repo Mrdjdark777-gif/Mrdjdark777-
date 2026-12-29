@@ -13,16 +13,16 @@ what the owner has to fill in, and what switching on the community means.
 
 | What | Where |
 |---|---|
-| Privacy policy | `/privacy`, four languages by the phone language; English only at `/privacy?lang=en` (`lib/legal/en.ts`, for Galaxy Store) |
-| Rules and terms | `/rules`, four languages, `?lang=ru\|uk\|ro\|it` for an explicit choice; there is no English text |
-| Document text | `lib/legal/{ru,uk,ro,it}.ts` |
+| Privacy policy | `/privacy`, five languages: Russian, Ukrainian, Romanian and Italian by the phone language, English by `?lang=en` or the "Language" button |
+| Rules and terms | `/rules`, the same five languages (English since 29 December 2026) |
+| Document text | `lib/legal/{ru,uk,ro,it,en}.ts` |
 | Links for listeners | site footer and the settings screen in the app |
 | Links for the author | the "Data controller" panel in the studio |
 
 The document language is the phone's language, as everywhere in the app; the
 "Language" button at the top of the page changes it for these two documents
 only.
-`tests/guards/legal-docs.mjs` makes sure the four translations do not drift
+`tests/guards/legal-docs.mjs` makes sure the five translations do not drift
 apart in structure: the same sections, the same number of items, the same
 placeholders. A paragraph lost in translation is a different promise to a
 different person, and nobody catches that by eye. The same guard checks that

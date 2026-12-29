@@ -302,7 +302,7 @@ try{
    }
    await page.setViewportSize({width:w,height:h});await page.waitForTimeout(300);
    check(air.phoneList===0&&air.tiles===1&&air.tag==='Запись эфира',at+'архив эфиров на ПК не плитками, как «Аудио»: '+JSON.stringify(air));
-   check(air.about==='Запись эфира.'&&/\d{2}\.\d{2}\.\d{4} · /.test(air.meta),at+'на плитке записи нет описания или даты с длительностью: '+JSON.stringify(air));
+   check(air.about==='Запись эфира.'&&/^\d+:\d{2}$/.test(air.meta),at+'на плитке записи нет описания или в подписи не одна длительность: '+JSON.stringify(air));
    check(air.search==='Поиск по записям',at+'в архиве эфиров нет своего поиска: «'+air.search+'»');
    check(air.title==='Сейчас эфира нет',at+'без эфира в карточке не «Сейчас эфира нет», а «'+air.title+'»');
    check(air.stacked!==false&&air.shares===0,at+'в карточке эфира подпись поддержки слиплась с названием или у записей «Поделиться»: '+JSON.stringify(air));
