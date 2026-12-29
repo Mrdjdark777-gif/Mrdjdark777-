@@ -70,7 +70,7 @@ Directories:
 
 - `app/`, `components/`, `hooks/`, `lib/` — the site and web app (Next.js 16,
   React 19, TypeScript);
-- `db/`, `drizzle/` — the SQLite schema and migrations (latest 0012);
+- `db/`, `drizzle/` — the SQLite schema and migrations (latest 0013);
 - `android/` — the listener app: Java, WebView, Media3, Firebase;
 - `desktop/` — the author studio: C++ and WebView2;
 - `server/` — server maintenance: update with rollback, verified backups,

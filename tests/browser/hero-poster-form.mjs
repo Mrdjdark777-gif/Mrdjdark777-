@@ -53,15 +53,17 @@ try{
  // Студия на ПК: активный пункт боковой панели подсвечен по размеру самой
  // иконки — кольцом вокруг круга, без плашки и без полоски с конусом света
  // (владелец: «плохо выглядит… подогнать под размеры самой иконки»). На
- // главной студии пять быстрых действий в один ряд, первое — «Загрузить
- // аудио» (владелец: «почему нет кнопки, чтобы добавить аудио?»).
+ // главной студии шесть быстрых действий в один ряд: первое — «Загрузить
+ // аудио» (владелец: «почему нет кнопки, чтобы добавить аудио?»), и там же
+ // суфлёр — из боковой панели владелец его убрал (29 декабря).
  {const rail=await page.evaluate(()=>{const a=document.querySelector('.bottom-nav-item[data-active=true]'),m=a?.querySelector('.tt-metal'),l=document.querySelector('.bottom-nav .tt-limelight');
    return {bg:a&&getComputedStyle(a).backgroundColor,ring:m?getComputedStyle(m).boxShadow:'',lamp:l?getComputedStyle(l).display==='none'||Number(getComputedStyle(l).opacity)===0:true};});
   assert.ok(/^rgba\(0, 0, 0, 0\)$|^transparent$/.test(rail.bg||''),'активный пункт боковой панели снова с плашкой: '+rail.bg);
   assert.ok(rail.lamp,'у активного пункта боковой панели снова полоска с конусом света');
   assert.match(rail.ring,/rgb\(111, 231, 222\) 0px 0px 0px 2px/,'у активной иконки боковой панели нет бирюзового кольца: '+rail.ring);
   const tiles=await page.locator('.home-actions .home-tile').evaluateAll(b=>b.map(x=>({text:x.textContent.trim(),top:Math.round(x.getBoundingClientRect().top)})));
-  assert.equal(tiles.length,5,'быстрых действий в студии не пять: '+tiles.length);
+  assert.equal(tiles.length,6,'быстрых действий в студии не шесть: '+tiles.length);
+  assert.ok(tiles.some(x=>/суфлёр/i.test(x.text)),'на главной студии нет суфлёра');
   assert.equal(tiles[0].text.replace(/\s+/g,' '),'Загрузить аудио','первое действие не «Загрузить аудио»: «'+tiles[0].text+'»');
   assert.equal(new Set(tiles.map(x=>x.top)).size,1,'быстрые действия не в один ряд: '+tiles.map(x=>x.top).join(', '));
   const chooser=page.waitForEvent('filechooser',{timeout:5000}).catch(()=>null);

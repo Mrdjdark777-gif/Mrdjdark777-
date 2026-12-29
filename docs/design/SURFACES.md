@@ -72,3 +72,35 @@ a surface, change this table first, then the code, then the check.
 
 All four are fixed. Each fix was verified by mutation: without it the check
 fails and names the breakage.
+
+## The author's prompter
+
+The «Суфлёр» section (`/?view=prompter`) belongs to the author and to the PC.
+
+- **Entrance:** the «Открыть суфлёр» tile among the quick actions of the studio
+  home page, shown when `wide`. It is not in the side panel: the owner moved it
+  from there on 29 December. Its ring has no live highlight, because one more
+  would make 13 WebGL contexts on that page (the design sweep allows 12).
+- **Phone and tablet:** no entrance. A second screen for a tablet by the camera
+  was built and then dropped before release: the owner changed his mind.
+- **Reading screen:** `.tt-prompter` in `document.body`, above everything, in
+  the studio's style. While it is open the studio is moved off-screen and made
+  `inert`, and its animated background is not rendered, because both took frames
+  from the text.
+- **Text size follows the screen:** the font size is a share of the reading panel
+  (`cqw` and `cqh` in `components/studio/prompter.css`), so a bigger monitor,
+  another window size or full screen change it at once. The A− and A+ buttons are
+  a correction in per cent; `0` returns to the automatic size.
+
+How it works:
+- `lib/prompter.ts` — the script format, the time of every word and stop, the
+  path of the text. No DOM.
+- `hooks/use-prompter.ts` — commands and settings. The position is computed from
+  time, not from scrolling, so it survives a change of pace, letters or window.
+  The network is needed only to open or save a script.
+- `app/api/prompter/route.ts` — owner only, reads included: these are texts of
+  films that are not out yet. Never put a real script into the repository, its
+  tests or fixtures.
+
+Checked by `tests/unit/prompter.mjs`, `tests/integration/prompter.mjs` and
+`tests/browser/prompter.mjs`.

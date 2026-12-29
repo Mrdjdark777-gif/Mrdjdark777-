@@ -535,7 +535,10 @@ body:has(.podcast-player.is-mini) .main-content{padding-bottom:calc(var(--bottom
 .is-author .bottom-nav-stories{order:5}
 .is-author .bottom-nav-settings{order:6}
 .is-author .main-content{padding-left:146px;padding-right:44px;padding-bottom:36px}
-@media(min-width:1600px) and (hover:hover){.is-author .main-content{padding-left:44px;padding-right:44px}}
+/* Содержимое стоит по центру (не шире 1700px), и от 1880px боковая панель
+   помещается на его поле. Уже — поля не хватает, и панель ложилась на плитки:
+   тогда отступ добирает недостающее. */
+@media(min-width:1600px) and (hover:hover){.is-author .main-content{padding-left:max(44px,calc(146px - max(0px,(100vw - 1700px)/2)));padding-right:44px}}
 .is-author .library-tiles>button{border-radius:20px;background:var(--surface);border-color:var(--line)}
 .is-author .waveform>span{background:#c9776b}}
 /* Маленькие экраны: сокращается высота кадра и второстепенные подписи, но не
@@ -2524,6 +2527,9 @@ body:has(.podcast-player.is-open) [data-slot=dialog-content]{z-index:70}
  .main-content:not(.listener-main) .home-actions{grid-template-columns:repeat(auto-fit,minmax(150px,1fr));max-width:none}
  .main-content:not(.listener-main) .home-actions>button:last-child:nth-child(odd){grid-column:auto}
 }
+/* Шестая плитка, «Открыть суфлёр», есть только на ПК. В узком окне шесть в ряд
+   не встают — тогда два ряда по три, без одинокой последней. */
+@media(min-width:1024px) and (max-width:1160px) and (hover:hover){.main-content:not(.listener-main) .home-actions:has(.home-tile-prompter){grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 /* Пульт входа в студии под названием эфира: источник и канал в ряд,
    устройство — на всю ширину (имена вроде «CABLE Output (VB-Audio Virtual

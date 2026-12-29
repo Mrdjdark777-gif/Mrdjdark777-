@@ -1,0 +1,88 @@
+/* Суфлёр автора. Раздел и экран чтения собраны из деталей студии: те же панели,
+   металлические кольца кнопок, заголовок с засечками и бирюзовый акцент. */
+.tt-pr-section{display:grid;gap:16px;grid-template-columns:minmax(0,1fr);align-items:start}
+.tt-pr-side{display:grid;gap:16px;min-width:0}
+.tt-pr-section .settings-panel{margin:0}
+.tt-pr-section ul{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:4px}
+.tt-pr-section li button{width:100%;min-height:44px;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 12px;border-radius:10px;border:1px solid transparent;background:none;color:inherit;font:inherit;font-size:14px;text-align:left;cursor:pointer}
+.tt-pr-section li button span:last-child:not(:first-child){color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.tt-pr-section li button:hover{background:var(--surface-2)}
+.tt-pr-section li button[aria-pressed=true]{background:var(--teal-soft);border-color:rgba(111,231,222,.35);color:var(--teal)}
+.tt-pr-parts ul{margin-bottom:0;gap:2px}
+.tt-pr-section .tt-pr-parts li button{min-height:40px;padding-block:7px}
+.tt-pr-head{display:flex;align-items:flex-start;gap:4px}
+.tt-pr-head h2{flex:1;min-width:0;overflow-wrap:anywhere}
+.tt-pr-open{width:100%;justify-content:center;min-height:52px}
+.tt-pr-place{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0 18px;font-size:14px;color:var(--muted-foreground)}
+.tt-pr-section .field{display:block;margin-bottom:20px}
+.tt-pr-label{display:flex;justify-content:space-between;margin-bottom:10px;font-size:13px}
+.tt-pr-label strong{color:var(--teal);font-variant-numeric:tabular-nums}
+.tt-pr-choice{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.tt-pr-choice button{min-height:44px;padding:6px 8px;border-radius:10px;border:1px solid var(--line-strong);background:var(--surface-2);color:inherit;font:inherit;font-size:13px;cursor:pointer}
+.tt-pr-choice button[aria-pressed=true]{background:var(--teal-soft);border-color:var(--teal);color:var(--teal)}
+.tt-pr-switch{display:flex;align-items:center;gap:12px;min-height:40px;font-size:14px;cursor:pointer}
+.tt-pr-section .tt-pr-hint.tt-pr-hint,.editor-dialog .tt-pr-hint{margin:14px 0 0;font-size:12.5px;line-height:1.55;color:var(--muted-foreground)}
+.tt-pr-problem{color:#ff9d8a}
+.tt-pr-keys dl{margin:0;display:grid;gap:9px}
+.tt-pr-keys dl>div{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;align-items:center}
+.tt-pr-keys dt{justify-self:start;padding:3px 9px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface-2);font-size:12.5px;color:var(--teal);white-space:nowrap}
+.tt-pr-keys dd{margin:0;font-size:13px;color:#c5cbcd}
+.editor-dialog .tt-pr-source{min-height:min(36vh,420px);line-height:1.6;resize:vertical}
+.tt-pr-section button:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.tt-pr-clock{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tt-pr-clock b{color:var(--teal);font-weight:600}
+@media(min-width:1024px){.tt-pr-section{grid-template-columns:minmax(230px,1fr) minmax(0,1.7fr) minmax(250px,1.1fr)}
+}
+
+/* Экран чтения. Фон студии здесь нарисован неподвижным: живые лучи отнимали
+   кадры у текста. По той же причине у панели нет размытия подложки. */
+.tt-prompter{position:fixed;inset:0;z-index:70;display:flex;padding:16px;color:#f4f3f1;overflow:hidden;outline:none;user-select:none;-webkit-user-select:none;
+ background:radial-gradient(46vw 72vh at 4% 0%,#17403d 0,#0000 72%),radial-gradient(44vw 60vh at 100% 100%,#24254f 0,#0000 72%),radial-gradient(38vw 46vh at 100% 0%,#123a44 0,#0000 72%),#0d1113}
+/* Студию под суфлёром уводим за край: её живые кнопки рисует видеокарта, а вне
+   экрана они останавливаются сами. Фон с лучами так не остановить — его студия
+   снимает (prompting). */
+body:has(.tt-prompter) .app-shell{transform:translateX(-200vw)}
+.tt-prompter.is-quiet{cursor:none}
+.tt-pr-card{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;border-radius:24px;border:1px solid var(--glass-border-strong);background:linear-gradient(155deg,rgba(255,255,255,.045),rgba(255,255,255,.01)),rgba(9,12,13,.8);box-shadow:var(--glass-shadow);overflow:hidden}
+.tt-pr-top{position:relative;flex:none;display:flex;align-items:center;gap:14px;padding:12px 18px;transition:opacity .25s}
+.tt-pr-mark img{border-radius:50%;display:block}
+.tt-pr-title{flex:1;min-width:0;padding-block:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--tt-editorial);font-weight:500;font-size:24px;letter-spacing:-.01em;line-height:1.2;background:linear-gradient(100deg,#f4f3f1,#6FE7DE 420px);-webkit-background-clip:text;background-clip:text;color:transparent}
+.tt-pr-top .tt-pr-clock{font-size:16px;color:#a3abaf}
+.tt-pr-progress{position:absolute;left:0;right:0;bottom:0;height:2px;background:rgba(255,255,255,.08)}
+.tt-pr-progress>span{display:block;height:100%;background:linear-gradient(90deg,#54D9C6,#8FEFE8);transform:scaleX(0);transform-origin:0 0}
+/* Размер букв — доля самой панели (cqw, cqh): меняется окно, монитор или режим
+   «во весь экран» — текст подстраивается сам. Берётся меньшее из двух: чтобы в
+   строку входило слов пять и чтобы по высоте было видно около семи строк. */
+.tt-pr-stage{position:relative;flex:1;min-height:0;overflow:hidden;touch-action:none;container-type:size}
+.tt-pr-text{position:absolute;inset:0;font-size:max(20px,calc(min(5cqw,9.6cqh)*var(--tt-pr-scale,1)));line-height:1.42;
+ -webkit-mask-image:linear-gradient(#0000 0,#0006 12%,#000 24%,#000 72%,#0002 100%);mask-image:linear-gradient(#0000 0,#0006 12%,#000 24%,#000 72%,#0002 100%)}
+.tt-pr-roll{--w:min(90%,18em);position:absolute;top:0;left:calc((100% - var(--w))/2);width:var(--w);will-change:transform}
+.tt-pr-scene{margin:0;padding:1.1em 0 .5em;font-size:max(15px,.34em);line-height:1.3;font-family:var(--tt-editorial);font-weight:500;color:#7fa9a5}
+.tt-pr-line{margin:0 0 .5em;font-weight:600;overflow-wrap:break-word}
+.tt-pr-line.is-host{color:#8FEFE8}
+.tt-pr-line.is-note,.tt-pr-line.is-card{font-size:max(15px,.42em);line-height:1.4;font-weight:500;color:#ff9d8a}
+.tt-pr-line .is-strong{text-decoration:underline;text-decoration-thickness:.06em;text-underline-offset:.16em;text-decoration-color:#6FE7DE}
+.tt-pr-line .is-read{opacity:.34}
+.tt-pr-rest{color:#6FE7DE;opacity:.55;font-weight:400}
+.tt-pr-guide{position:absolute;left:max(4px,calc((100% - min(90%,18em))/2 - .5em));width:0;height:0;margin-top:-.2em;border:.2em solid transparent;border-left:.3em solid #6FE7DE;border-right:0;pointer-events:none}
+/* Отсчёт стоит под строкой чтения и не закрывает фразу, с которой начинать. */
+.tt-pr-lead{position:absolute;left:0;right:0;bottom:122px;display:grid;place-items:center;pointer-events:none}
+.tt-pr-lead>span{width:min(24vh,24vw);aspect-ratio:1;display:grid;place-items:center;border-radius:50%;border:3px solid #6FE7DE;background:linear-gradient(180deg,#222a2b,#111819);box-shadow:0 0 0 12px rgba(9,12,13,.6),0 0 60px 6px rgba(111,231,222,.45),inset 0 1px 5px #eaffff20;font-size:min(14vh,14vw);font-weight:700;line-height:1;color:#8FEFE8;font-variant-numeric:tabular-nums}
+.tt-pr-stop{position:absolute;left:50%;bottom:126px;transform:translateX(-50%);margin:0;padding:12px 22px;border-radius:999px;border:1px solid rgba(111,231,222,.35);background:#123330;color:#8FEFE8;font-size:17px;text-align:center;width:max-content;max-width:calc(100% - 32px);pointer-events:none}
+.tt-pr-bar{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:12px 26px;width:max-content;max-width:calc(100% - 24px);padding:12px 20px;border-radius:44px;border:1px solid var(--glass-border-strong);background:linear-gradient(155deg,#20282a,#12181a);box-shadow:0 18px 44px -16px #000;transition:opacity .25s}
+.tt-pr-group{display:flex;align-items:center;gap:8px}
+.tt-pr-value{min-width:92px;text-align:center;font-size:14px;color:#c5cbcd;font-variant-numeric:tabular-nums}
+.tt-pr-fit{min-width:58px;height:44px;border:0;border-radius:12px;background:none;font:inherit;font-size:14px}
+.tt-pr-fit:hover{color:var(--teal)}
+.tt-pr-fit:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.tt-prompter button.tt-metal{color:#e8f4f2}
+.tt-prompter button.tt-metal:hover:not(:disabled){box-shadow:0 0 0 2px var(--teal),0 0 18px -2px rgba(111,231,222,.55)}
+.tt-prompter button.tt-metal[aria-pressed=true]{box-shadow:0 0 0 2px var(--teal);color:#6FE7DE}
+.tt-prompter button.tt-metal-teal{color:#08201e}
+/* Время и ход остаются тусклыми: по ним видно, что текст идёт. */
+.is-quiet .tt-pr-bar{opacity:0;pointer-events:none}.is-quiet .tt-pr-top{opacity:.4}.is-quiet .tt-pr-top button{visibility:hidden}
+.is-quiet .tt-pr-bar:has(:focus-visible){opacity:1}
+/* Узкое окно: суфлёр рядом с программой записи звука. */
+@media(max-width:900px){.tt-prompter{padding:8px}.tt-pr-bar{flex-wrap:wrap;border-radius:28px;width:auto;left:12px;right:12px;max-width:none;transform:none}.tt-pr-stop,.tt-pr-lead{bottom:196px}}
+@media(max-height:560px){.tt-prompter{padding:8px}.tt-pr-top{padding-block:6px}.tt-pr-bar{bottom:8px;padding-block:6px}.tt-pr-stop,.tt-pr-lead{bottom:96px}}
+@media(prefers-reduced-motion:reduce){.tt-pr-top,.tt-pr-bar{transition:none}}
