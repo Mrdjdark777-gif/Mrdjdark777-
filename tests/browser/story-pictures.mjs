@@ -38,11 +38,11 @@ const loop=await readFile(at('loop.webm'));
 const port=3268,base='http://127.0.0.1:'+port;
 const server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{env,stdio:['ignore','ignore','inherit']});
 let browser;
-/** Средняя и наибольшая разница двух снимков, считается в самом браузере. */
-const diff=(page,a,b,box)=>page.evaluate(async([a,b,box])=>{
- const load=async s=>{const i=new Image();i.src='data:image/png;base64,'+s;await i.decode();const c=document.createElement('canvas');c.width=box.w;c.height=box.h;const x=c.getContext('2d');x.drawImage(i,-box.x,-box.y);return x.getImageData(0,0,box.w,box.h).data;};
- const [p,q]=[await load(a),await load(b)];let sum=0;for(let i=0;i<p.length;i+=4)sum+=Math.abs(p[i]-q[i])+Math.abs(p[i+1]-q[i+1])+Math.abs(p[i+2]-q[i+2]);
- return sum/(p.length/4*3);},[a.toString('base64'),b.toString('base64'),box]);
+/** Средняя разница двух снимков (второй сдвинут на dy), считается в самом браузере. */
+const diff=(page,a,b,box,dy=0)=>page.evaluate(async([a,b,box,dy])=>{
+ const load=async(s,dy)=>{const i=new Image();i.src='data:image/png;base64,'+s;await i.decode();const c=document.createElement('canvas');c.width=box.w;c.height=box.h;const x=c.getContext('2d');x.drawImage(i,-box.x,-box.y-dy);return x.getImageData(0,0,box.w,box.h).data;};
+ const [p,q]=[await load(a,0),await load(b,dy)];let sum=0;for(let i=0;i<p.length;i+=4)sum+=Math.abs(p[i]-q[i])+Math.abs(p[i+1]-q[i+1])+Math.abs(p[i+2]-q[i+2]);
+ return sum/(p.length/4*3);},[a.toString('base64'),b.toString('base64'),box,dy]);
 try{
  for(let i=0;i<80;i++){try{await fetch(base+'/api/health');break;}catch{await new Promise(r=>setTimeout(r,250));}}
  const login=await fetch(base+'/api/auth',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:'chk-password'})});
@@ -175,7 +175,11 @@ try{
    await page.waitForTimeout(700);const rest=await page.screenshot();
    await grab();const bent=await page.screenshot();
    if(process.env.TT_SHOTS)for(const [k,s] of [['rest',rest],['bent',bent]])await (await import('node:fs/promises')).writeFile(path.join(process.env.TT_SHOTS,`pictures-${theme}-${n}-${k}.png`),s);
-   const off=await diff(page,rest,bent,box);if(process.env.TT_SHOTS)console.log(theme,n,off.toFixed(2));assert.ok(off<3,`${theme}: лист при обороте не совпал со страницей ${n+1}: разница ${off.toFixed(2)}`);
+   // Абсолютная разница зависит от шрифтов машины и сглаживания, поэтому
+   // главное — сдвиг: лучше всего лист обязан совпадать ровно на своём месте.
+   const off=[];for(const dy of [-3,-2,-1,0,1,2,3])off.push([dy,await diff(page,rest,bent,box,dy)]);
+   const best=off.reduce((a,b)=>b[1]<a[1]?b:a);if(process.env.TT_SHOTS)console.log(theme,n,off.map(([dy,v])=>dy+':'+v.toFixed(2)).join(' '));
+   assert.ok(best[0]===0&&best[1]<6,`${theme}: лист при обороте не совпал со страницей ${n+1}: `+off.map(([dy,v])=>dy+':'+v.toFixed(2)).join(' '));
    await page.mouse.up();await page.waitForTimeout(700);
   }
   const all=await total(page);let live=-1;
