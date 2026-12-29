@@ -2171,9 +2171,11 @@ body:has(.podcast-player.is-open) [data-slot=dialog-content]{z-index:70}
   linear-gradient(158deg,#1b2225 0%,#171d20 46%,#14191b 100%);
  --panel-line:rgba(255,255,255,.09);
 }
-.post-card,.settings-panel,.empty-state,.live-archive-card{
+.post-card,.settings-panel,.empty-state,.live-archive-card,[data-slot=dialog-content],[data-slot=alert-dialog-content]{
  background:var(--panel-face)!important;border-color:var(--panel-line)!important}
 .empty-state{border-style:solid!important}
+[data-slot=dialog-content],[data-slot=alert-dialog-content]{border-radius:22px}
+.video-dialog .reading-intro{font-size:15px;line-height:1.6;color:#b4bcc1}
 
 /* ── Переливание по надписи ────────────────────────────────────────────────
    Светлая полоса идёт по буквам слева направо. Делается заливкой, обрезанной

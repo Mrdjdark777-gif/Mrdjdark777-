@@ -26,6 +26,8 @@ const root=path.resolve(import.meta.dirname,'..','..');
 /** Имена, которых в наших исходниках нет и быть не должно. */
 const ALLOWED=new Map([
  ['data-sonner-toast','рисует sonner во время работы'],
+ ['lucide-book-open','имя значка ставит сама библиотека lucide-react'],
+ ['lucide-play','имя значка ставит сама библиотека lucide-react'],
  ['voice-columns','надгробие: строку разделов из каталога убрали'],
  ['catalog-scope','надгробие: переключатель записей эфиров из каталога убрали'],
  ['live-spectrum','надгробие: полосу спектра с экрана эфира убрали'],

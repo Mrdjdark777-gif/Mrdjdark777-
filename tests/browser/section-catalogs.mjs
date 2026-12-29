@@ -35,7 +35,7 @@ const port=3249,base='http://127.0.0.1:'+port;
 const server=spawn(process.execPath,['node_modules/next/dist/bin/next','start','--hostname','127.0.0.1','--port',String(port)],{env,stdio:['ignore','ignore','inherit']});
 let browser;
 const SECTIONS=[
- {view:'podcasts',nav:'.bottom-nav-podcasts',navText:'Аудио',title:'Внутри\nистории',kicker:['Истории о выживании','Музыка, которая погружает'],search:'Найти историю или музыку',button:'Слушать'},
+ {view:'podcasts',nav:'.bottom-nav-podcasts',navText:'Аудио',title:'Внутри\nистории',kicker:['Истории о выживании','Музыка, которая погружает'],search:'Найти аудио',button:'Слушать'},
  {view:'videos',nav:'.bottom-nav-videos',navText:'Видео',title:'Истории\nв кадре',kicker:['Истории о выживании','Смотри True Thrills','прямо в приложении'],search:'Найти видео',button:'Смотреть'},
  {view:'stories',nav:'.bottom-nav-stories',navText:'Истории',title:'Истории\nна страницах',kicker:['Читай о тех,','кто не сдался','Вместе с','True Thrills'],search:'Найти историю',button:'Читать'},
 ];
@@ -150,7 +150,7 @@ try{
     if(Math.abs(v.t.left-v.search.left)>1||Math.abs(v.t.left-v.list.left)>1)problems.push(at+'заголовок, поиск и список с разных левых краёв');
    }
    if(v.ph!==s.search)problems.push(at+'в поиске «'+v.ph+'» вместо «'+s.search+'»');
-   if(s.view!=='podcasts'&&!v.phFits)problems.push(at+'подсказка «'+v.ph+'» не помещается в поле поиска');
+   if(!v.phFits)problems.push(at+'подсказка «'+v.ph+'» не помещается в поле поиска');
    if(v.sortText!=='Сначала новые')problems.push(at+'сортировка «'+v.sortText+'»');
    if(!v.search||!v.sort||v.sort.top>=v.search.bottom||v.sort.left<v.search.right)problems.push(at+'поиск и сортировка не в одну строку');
    if(v.sort&&v.sort.right>v.W-15)problems.push(at+'сортировка вылезла за поле');

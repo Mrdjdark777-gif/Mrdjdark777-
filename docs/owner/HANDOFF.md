@@ -83,6 +83,12 @@ Set-ExecutionPolicy -Scope Process Bypass -Force; $f=$null; foreach($r in 'D:\',
 
 ## Current state
 
+- 29 December: a design pass over the secondary places, after the owner asked
+  what looked out of place. Own 404 page (`app/not-found.tsx`), all dialogs on
+  the common panel surface with a 44 px close button, toasts in the app
+  colours, a book instead of a play icon on "Read", an honest empty search,
+  a number on video cards, the audio type in the player, equal tiles on the
+  PC home. Check: `tests/browser/design-consistency.mjs`.
 - 29 December: listeners do not see the publication date anywhere; the order
   still follows it, and the author sees it on the cards in the studio. Check:
   `tests/browser/surfaces.mjs`.
