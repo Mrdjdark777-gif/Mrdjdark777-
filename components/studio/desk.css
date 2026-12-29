@@ -229,7 +229,7 @@
  background:linear-gradient(160deg,#1a2227,#13191d);border:1px solid rgba(255,255,255,.07);
  box-shadow:0 14px 26px -6px rgba(0,0,0,.45),inset 0 1px rgba(255,255,255,.07);
  transition:transform .2s ease,box-shadow .2s ease,border-color .2s ease}
-.desk-tile-open{display:flex;flex-direction:column;min-width:0;width:100%;text-align:left;color:inherit}
+.desk-tile-open{display:flex;flex-direction:column;flex:1;min-width:0;width:100%;text-align:left;color:inherit}
 .desk-cover{position:relative;display:block;aspect-ratio:4/5;overflow:hidden;background:#15191d}
 .desk-cover img{width:100%;height:100%;object-fit:cover;display:block}
 .desk-cover .desk-cover-mark{width:72px;height:72px;margin:auto;position:absolute;inset:0;border-radius:50%;object-fit:cover}
@@ -320,7 +320,7 @@
 .desk-chip:hover{color:#e6e8e9;border-color:#3a4147}
 .desk-chip[aria-pressed=true]{background:rgba(111,231,222,.12);border-color:#2f6a64;color:var(--teal)}
 .desk-chip:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
-.desk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:24px 20px;align-items:start}
+.desk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(176px,1fr));gap:24px 20px}
 /* Плитки разделов крупнее, чем на главной (13 октября): каталог — главное на
    этой странице. Видео — в той же пропорции 4:5, что и всё остальное. */
 .desk-section .desk-grid{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:28px 22px}
@@ -386,7 +386,6 @@
 /* Плитки записей: ширина от высоты окна (--live-tile из DeskSection),
    в ряду одной высоты, название в строку, описание в две. */
 .live-desk-archive .desk-grid{grid-template-columns:repeat(auto-fill,var(--live-tile,200px));justify-content:start;gap:22px 20px;align-items:stretch}
-.live-desk-archive .desk-tile-open{height:100%}
 .live-desk-archive .desk-tile strong{-webkit-line-clamp:1;font-size:15px}
 .live-desk-archive .desk-tile-copy{flex:1;min-height:104px}
 .live-desk-archive .desk-tile-meta{margin-top:auto;padding-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -1,6 +1,6 @@
 'use client';
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
-import {ChevronRight,Clock,Play,Radio,Share2,X} from 'lucide-react';
+import {BookOpen,ChevronRight,Clock,Play,Radio,Share2,X} from 'lucide-react';
 import {homeScene,heroPicture,type ScenePost} from '@/lib/home-scene';
 import {audioCategoryOf,kindTagKey} from '@/lib/audio-category';
 import {isLiveArchive} from '@/lib/player-presentation';
@@ -62,7 +62,7 @@ export function DeskTile<T extends DeskPost>({post,onOpen,note=false}:{post:T;on
    <span className="desk-cover">
     <Artwork src={coverSrc(post,480)} loading="lazy" decoding="async" referrerPolicy="no-referrer" fallback={<img className="desk-cover-mark" src="/brand/logo.png?v=0.4.1" alt="" width="72" height="72"/>}/>
     <span className="desk-tag">{t(kind)}</span>
-    <span className="desk-tile-play" aria-hidden="true"><Play size={16} fill="currentColor"/></span>
+    <span className="desk-tile-play" aria-hidden="true">{post.kind==='story'?<BookOpen size={17}/>:<Play size={16} fill="currentColor"/>}</span>
    </span>
    <span className="desk-tile-copy"><strong>{post.title}</strong>{about&&<span className="desk-tile-note">{about}</span>}{post.duration>0&&<span className="desk-tile-meta">{clock(post.duration)}</span>}</span>
   </button>
@@ -149,7 +149,7 @@ export function DeskHome<T extends DeskPost>({posts,live,liveAction,onOpen,onOpe
          снова становится «Слушать» с начала (14 октября владелец). Крестик —
          отдельная кнопка рядом, а не внутри: кнопка в кнопке ломает щелчок. */}
      <span className={'desk-cta-group'+(heroResume?' has-reset':'')}>
-      <button type="button" className="desk-cta" onClick={()=>{haptic();onOpen(hero,!!heroResume);}}><Play size={20} fill="currentColor"/>{heroAction}{heroResume&&heroResume.position>0&&<span className="desk-cta-time">· {clock(heroResume.position)}</span>}</button>
+      <button type="button" className="desk-cta" onClick={()=>{haptic();onOpen(hero,!!heroResume);}}>{hero.kind==='story'?<BookOpen size={20}/>:<Play size={20} fill="currentColor"/>}{heroAction}{heroResume&&heroResume.position>0&&<span className="desk-cta-time">· {clock(heroResume.position)}</span>}</button>
       {heroResume&&<button type="button" className="desk-cta-reset" aria-label={t('home.resumeReset')} title={t('home.resumeReset')} onClick={()=>{haptic();hideResume(hero.id);}}><X size={16}/></button>}
      </span>
      <button type="button" className="desk-banner-share" aria-label={t('share.action')+' · '+hero.title} title={t('share.action')} onClick={()=>{haptic();onShare(hero);}}><Share2 size={19}/></button>

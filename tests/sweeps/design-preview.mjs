@@ -667,7 +667,7 @@ try{
    if(Math.abs((head.k.top+head.k.bottom)-(head.t.top+head.t.bottom))>4)problems.push('аудио: подзаголовок не по центру высоты заголовка');}
   if(!/Внутри\s+истории/.test(head.title||''))problems.push('аудио: заголовок не «Внутри истории.»: «'+head.title+'»');
   if(head.nav!=='Аудио')problems.push('нижняя панель: вкладка раздела подписана «'+head.nav+'» вместо «Аудио»');
-  if(head.search!=='Найти историю или музыку')problems.push('аудио: в поиске «'+head.search+'»');
+  if(head.search!=='Найти аудио')problems.push('аудио: в поиске «'+head.search+'»');
   const bad=head.gaps.filter(g=>Math.abs(g-16)>2);
   if(bad.length)problems.push('каталог: промежутки между блоками разъехались — '+head.gaps.join(', '));
  }
