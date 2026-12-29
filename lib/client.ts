@@ -88,6 +88,11 @@ export function draftFile(file?:Blob|null):Promise<Blob|null>{return new Promise
  * телефон тянул бы ради карточки шириной в экран.
  */
 export const notifySrc=(id:string)=>'/api/cover?id=notify:'+encodeURIComponent(id)+'&w=960';
+/** Иллюстрация внутри истории. Сервер отдаёт её всем, только если история
+ *  опубликована и метка этой картинки стоит в её тексте. */
+export const pictureSrc=(post:string,key:string,width?:number)=>'/api/cover?id='+encodeURIComponent('pic:'+post+':'+key)+(width?'&w='+width:'');
+/** Петля живой иллюстрации — права те же, что у самой картинки. */
+export const motionSrc=(post:string,key:string)=>'/api/motion?id='+encodeURIComponent(post+':'+key);
 export function coverSrc(post:{id:string;coverKey?:string|null;coverUrl?:string|null},width?:number){
  if(post.coverKey)return '/api/cover?id='+encodeURIComponent(post.id)+'&v='+encodeURIComponent(post.coverKey.replace(/^cover\//,''))+
   (width?'&w='+width:'');

@@ -151,4 +151,68 @@ assert.deepEqual(paginate([], metrics(100, 4)), [[]],
  const lines = wrap({kind: 'para', text: 'один два три четыре'}, metrics(100, 10));
  assert.ok(lines[lines.length - 1].last && !lines[0].last, 'последняя строка абзаца не помечена — выключка растянула бы и её');
 }
-console.log('PASS: строки набираются жадно и не шире полосы, длинное слово рвётся без потерь, страницы не перебирают сетку, абзац переносится, заголовок не висит один на дне');
+// Главы и иллюстрации. Метка картинки — отдельная строка текста.
+{
+ const ID = '0f8c1d2e-1111-4222-8333-444455556666', mark = (place, more = '') => `[[иллюстрация ${place} ${ID} 1600x900${more}]]`;
+ const kinds = body => blocksOf('', undefined, body).map(b => b.kind);
+ assert.deepEqual(kinds('I. Огни\n\nТекст.\n\nII. Вода\n\nТекст.'), ['num', 'chapter', 'para', 'num', 'chapter', 'para'], 'глава с римским номером не узнана');
+ assert.deepEqual(kinds('Огни\n\nТекст.\n\nВода\n\nТекст.'), ['chapter', 'para', 'chapter', 'para'], 'главы без номеров не узнаны');
+ assert.deepEqual(kinds('Текст.\n\nСергей Ветров\n\nТекст.'), ['para', 'para', 'para'], 'одинокая строка без точки принята за главу');
+ assert.deepEqual(kinds('1. Вода\n\n2. Рыба.\n\n— Кто там\n\nТекст.'), ['para', 'para', 'para', 'para'], 'пункт списка или реплика приняты за главу');
+ assert.deepEqual(kinds('Глава первая. Шторм\n\nТекст.\n\nСигнал\n\nПлот\n\nТекст.'), ['num', 'chapter', 'para', 'para', 'para', 'para'], 'при подписанных главах строка без точки не глава');
+
+ // Испорченную метку читатель не видит, но и картинкой она не становится.
+ assert.deepEqual(kinds('Текст.\n[[иллюстрация глава сломано]]\nЕщё.\n\n[[иллюстрация'), ['para', 'para'], 'испорченная метка попала к читателю');
+ // Метка внутри абзаца делит его, но не теряет ни слова.
+ assert.deepEqual(blocksOf('', undefined, `Один.\n${mark('текст')}\nДва.`).map(b => b.text), ['Один.', '', 'Два.'], 'метка съела соседний текст');
+ const under = blocksOf('', undefined, `I. Огни\n\n${mark('глава')}\n\nТекст.`);
+ assert.deepEqual(under.map(b => b.kind), ['pic', 'num', 'chapter', 'para'], 'картинка главы под названием не поднялась над ним');
+ assert.equal(under[0].opens && !under[1].opens, true, 'страницу обязана открывать картинка главы, а не название под ней');
+ assert.equal(blocksOf('', undefined, `Текст.\n\n${mark('глава')}\n\nТекст.`)[1].pic.place, 'text', 'картинка главы без главы рядом не стала обычной');
+ assert.equal(blocksOf('', undefined, mark('страница', ' живая'))[0].pic.live, true, 'слово «живая» потерялось');
+
+ const m = metrics(100, 10, {picture: () => 4, after: kind => (kind === 'num' ? 0 : 1)});
+ const pages = body => paginate(blocksOf('Имя', undefined, body), m);
+ const words = list => list.flat().map(l => l.text).filter(Boolean).join(' ');
+ const long = Array.from({length: 40}, (_, i) => 'слово' + i).join(' ');
+ for (const place of ['страница', 'текст']) {
+  const made = pages(`I. Раз\n\n${long}\n\n${mark(place)}\n\n${long}\n\nII. Два\n\n${long}`);
+  assert.equal(made.flat().filter(l => l.pic).length, 1, place + ': картинка потерялась или удвоилась');
+  assert.equal(words(made), `Имя I Раз ${long} ${long} II Два ${long}`, place + ': текст потерян или переставлен');
+  for (const page of made) {
+   assert.ok(page.reduce((n, l) => n + l.rows, 0) <= 10, place + ': страница переполнена');
+   if (page.some(l => l.pic?.place === 'page')) assert.equal(page.length, 1, 'рядом с картинкой на всю страницу стоит текст');
+  }
+  // Перед картинкой страница дописана до конца, а не оборвана.
+  const at = made.findIndex(page => page.some(l => l.pic)), before = made[at - 1];
+  assert.ok(before.reduce((n, l) => n + l.rows, 0) >= 9, place + ': перед картинкой осталась пустая половина страницы');
+  const two = made.find(page => page.some(l => l.text === 'Два'));
+  assert.equal(two.find(l => l.text).text, 'II', 'глава началась не с новой страницы');
+ }
+ // Картинка в самом конце и перед главой не теряется.
+ assert.equal(pages(`I. Раз\n\n${long}\n\n${mark('страница')}`).at(-1)[0].pic.id, ID, 'картинка в конце истории потерялась');
+ const head = pages(`${mark('глава')}\n\nI. Раз\n\n${long}`);
+ assert.equal(head[0].find(l => l.text).center, true, 'титульный лист не отделён от главы с картинкой');
+ assert.deepEqual(head[1].filter(l => l.pic || l.text).slice(0, 3).map(l => l.kind), ['pic', 'num', 'chapter'], 'над главой нет её картинки');
+}
+
+// Редактор: картинку ставят, переносят и убирают, текст автора остаётся целым.
+{
+ const {outputFiles: made} = await build({stdin: {contents: "export * from './lib/story-edit.ts';export * from './lib/story-pictures.mjs';", resolveDir: root}, bundle: true, write: false, format: 'esm', platform: 'node'});
+ const edit = await import('data:text/javascript;base64,' + Buffer.from(made[0].text).toString('base64'));
+ const text = 'I. Огни\n\nПервый абзац.\n\nВторой абзац.\n\nII. Вода\n\nТретий абзац.', pic = {id: '0f8c1d2e-1111-4222-8333-444455556666', w: 1600, h: 900, live: true};
+ assert.deepEqual(edit.chaptersIn(text), [{line: 0, label: 'I. Огни'}, {line: 6, label: 'II. Вода'}]);
+ let now = edit.insertPicture(text, {...pic, place: 'chapter'}, 6);
+ assert.equal(edit.picturesIn(now)[0].near, 'II. Вода', 'картинка встала не к той главе');
+ assert.deepEqual(edit.pictureKeys(now), ['cover/' + pic.id, 'motion/' + pic.id], 'у живой иллюстрации два файла');
+ assert.equal(edit.withoutPictures(now).includes('[['), false, 'метка попала бы в карточку истории');
+ now = edit.movePicture(now, edit.picturesIn(now)[0], 'chapter', 0);
+ assert.equal(edit.picturesIn(now)[0].near, 'I. Огни', 'картинка не перешла к другой главе');
+ now = edit.movePicture(now, edit.picturesIn(now)[0], 'page', now.split('\n').indexOf('Второй абзац.'));
+ assert.equal(edit.picturesIn(now).length, 1, 'при переносе картинка удвоилась');
+ assert.equal(edit.picturesIn(now)[0].near, 'Второй абзац.', 'картинка встала не после того абзаца');
+ assert.equal(edit.picturesIn(now)[0].pic.live, true, 'при переносе живая иллюстрация стала обычной');
+ assert.equal(edit.removePicture(now, edit.picturesIn(now)[0].line), text, 'после вставки, переносов и удаления текст автора изменился');
+ assert.equal(edit.removePicture(text, 2), text, 'удаление картинки стёрло строку текста');
+}
+console.log('PASS: строки набираются жадно и не шире полосы, длинное слово рвётся без потерь, страницы не перебирают сетку, абзац переносится, заголовок не висит один на дне; главы и иллюстрации встают на свои места, не теряя текста');

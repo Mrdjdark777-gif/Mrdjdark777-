@@ -1,14 +1,15 @@
 'use client';
 import './story-reader.css';
 import type { CSSProperties } from 'react';
-import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,useSyncExternalStore} from 'react';
 import {ArrowLeft,Bookmark,BookmarkCheck,List,Minus,Plus,Settings2,Trash2,X} from 'lucide-react';
 import {pushBackLayer,BACK_MENU} from '@/lib/back-stack';
 import {useT} from '@/components/i18n-provider';
 import {useUsage} from '@/hooks/use-usage';
 import {useWideScreen} from '@/hooks/use-wide-screen';
-import {haptic} from '@/lib/client';
-import {blocksOf,paginate,type Kind,type Page} from '@/lib/page-text';
+import {haptic,motionSrc,pictureSrc} from '@/lib/client';
+import {LivePicture,type Held} from '@/components/studio/live-picture';
+import {blocksOf,paginate,type Kind,type Page,type Picture} from '@/lib/page-text';
 import {createCurl,GONE,type Curl} from '@/lib/page-curl';
 // Увеличение читалки (zoom в полноэкранном режиме на планшете). Замер коробки
 // getBoundingClientRect даёт уже увеличенные точки, а стили и clientWidth —
@@ -33,7 +34,7 @@ const zoomOf=(el:Element)=>(el as Element&{currentCSSZoom?:number}).currentCSSZo
 
 type Mark={ratio:number;text:string;at:number};
 // spread — боком две страницы рядом (разворот) или одна во всю ширину.
-type Prefs={size:number;theme:Theme;serif:boolean;dim:number;autoDim:boolean;spread:boolean};
+type Prefs={size:number;theme:Theme;serif:boolean;dim:number;autoDim:boolean;spread:boolean;motion:boolean};
 type Theme='day'|'sepia'|'night'|'black';
 /** Переворот страницы: откуда, куда и в какую сторону гнётся лист. Насколько
  *  он согнут, в состоянии не живёт: это доля от нуля до единицы, её правит
@@ -56,7 +57,16 @@ type Flip={from:number;to:number;dir:1|-1;auto:boolean};
 // width — ширина одной страницы; cols — сколько страниц рядом (боком — две),
 // gap — промежуток между ними, pad — отступ строк от верха полосы в развороте.
 // indent — красная строка абзаца на экране; book — книжная раскладка ПК.
-type Frame={width:number;height:number;left:number;top:number;lead:number;scale:number;cols:number;gap:number;pad:number;indent:number;book:boolean};
+type Frame={width:number;height:number;left:number;top:number;lead:number;scale:number;cols:number;gap:number;pad:number;indent:number;book:boolean;
+ /** Картинки идут от края до края экрана: одна страница на телефоне. */
+ bleed:boolean;
+ /** Ширина сцены и сколько места над первой строкой до панели или края. */
+ stage:number;over:number;
+ /** То же под последней строкой: картинка на всю страницу идёт до низа. */
+ under:number;
+ /** Какой ширины просить картинки у сервера. Выбирается один раз: иначе
+  *  поворот экрана качал бы их заново. */
+ shot:number};
 
 const THEMES:Theme[]=['day','sepia','night','black'];
 const SIZES=[16,18,20,22,25,28];
@@ -82,7 +92,7 @@ const LEAD_BOOK=1.38;
  */
 const SIDE=20;
 const PREFS_KEY='tt-reader-prefs-v1';
-const DEFAULTS:Prefs={size:20,theme:'night',serif:true,dim:0,autoDim:true,spread:true};
+const DEFAULTS:Prefs={size:20,theme:'night',serif:true,dim:0,autoDim:true,spread:true,motion:true};
 /**
  * Насколько крупнее название рассказа и сколько строк сетки занимает его строка.
  *
@@ -92,6 +102,33 @@ const DEFAULTS:Prefs={size:20,theme:'night',serif:true,dim:0,autoDim:true,spread
  * плотная выключка у крупного кегля читается как замысел, а не как теснота.
  */
 const TITLE_SCALE=1.5,TITLE_ROWS=1;
+/** Название главы крупнее текста, но тише названия рассказа. */
+const CHAPTER_SCALE=1.4;
+/** Картинка главы — не выше этой доли страницы: под ней должны поместиться
+ *  название и хотя бы несколько строк. Картинка среди текста — выше. */
+const CHAPTER_SHARE=.42,TEXT_SHARE=.6;
+/** Какую долю картинки можно срезать, чтобы заполнить место целиком. Больше —
+ *  картинка показывается вся, с полями. Вертикальный рисунок 2:3 обязан
+ *  закрывать самый узкий телефон (21:9) — отсюда доля у страницы. */
+const CROP={chapter:1,page:.37,text:.12} as const;
+/** Лица и фигуры обычно выше середины кадра. */
+const FOCUS=.4;
+/** Снизу картинка главы тает в бумагу — отсюда и до низа. */
+const FADE=.7;
+const PICTURE_WIDTHS=[640,960,1280];
+
+type Box={x:number;y:number;w:number;h:number};
+/** Как картинка ложится в отведённое место: само место и вырез из картинки.
+ *  Одно правило для разметки и для холста оборота. */
+const fitPicture=(pic:Picture,box:Box,share:number):{at:Box;from:Box}=>{
+ const own=pic.w/pic.h,place=box.w/box.h;
+ if(1-Math.min(own/place,place/own)>share){
+  const k=Math.min(box.w/pic.w,box.h/pic.h),w=pic.w*k,h=pic.h*k;
+  return {at:{x:box.x+(box.w-w)/2,y:box.y+(box.h-h)/2,w,h},from:{x:0,y:0,w:1,h:1}};
+ }
+ const w=own>place?place/own:1,h=own>place?1:own/place;
+ return {at:box,from:{x:(1-w)/2,y:(1-h)*FOCUS,w,h}};
+};
 /** С какой доли оборота палец «дожимает» страницу, а не возвращает обратно.
  *  Доля считается от полного оборота в две ширины экрана, поэтому треть экрана
  *  под пальцем — это уже шестая часть оборота. */
@@ -109,6 +146,7 @@ const readPrefs=():Prefs=>{try{
   serif:typeof v.serif==='boolean'?v.serif:DEFAULTS.serif,
   autoDim:typeof v.autoDim==='boolean'?v.autoDim:DEFAULTS.autoDim,
   spread:typeof v.spread==='boolean'?v.spread:DEFAULTS.spread,
+  motion:typeof v.motion==='boolean'?v.motion:DEFAULTS.motion,
   dim:Number.isFinite(v.dim)?Math.min(.7,Math.max(0,v.dim)):0};
 }catch{return DEFAULTS;}};
 
@@ -127,6 +165,14 @@ const toRgb=(value:string):[number,number,number]=>{
  if(!parsed||parsed.length<3)return [0.06,0.07,0.09];
  return [Number(parsed[0])/255,Number(parsed[1])/255,Number(parsed[2])/255];
 };
+
+const NONE_HELD:ReadonlyMap<string,Held>=new Map();
+/** Система просит меньше движения или беречь трафик — остаются рисунки. */
+const CALM='(prefers-reduced-motion: reduce)';
+const useCalm=()=>useSyncExternalStore(
+ changed=>{const media=window.matchMedia(CALM);media.addEventListener('change',changed);return()=>media.removeEventListener('change',changed);},
+ ()=>window.matchMedia(CALM).matches||!!(navigator as Navigator&{connection?:{saveData?:boolean}}).connection?.saveData,
+ ()=>true);
 
 export function StoryReader({id,title,description,body,onClose}:{
  id:string;title:string;description?:string;body:string;onClose:()=>void;
@@ -153,7 +199,7 @@ export function StoryReader({id,title,description,body,onClose}:{
  const [prefs,setPrefs]=useState<Prefs>(DEFAULTS);
  const [pages,setPages]=useState<Page[]>([[]]);
  const [page,setPage]=useState(0);
- const [frame,setFrame]=useState<Frame>({width:0,height:0,left:0,top:0,lead:0,scale:1,cols:1,gap:0,pad:0,indent:0,book:false});
+ const [frame,setFrame]=useState<Frame>({width:0,height:0,left:0,top:0,lead:0,scale:1,cols:1,gap:0,pad:0,indent:0,book:false,bleed:false,stage:0,over:0,under:0,shot:960});
  // ПК с мышью — книжная раскладка (13 октября владелец, по образцу ЛитРес):
  // две полосы во всю ширину экрана с полями, выключка по ширине, красная
  // строка, абзацы без пустых строк. Настройки «Боком» на ПК нет: разворот там
@@ -173,8 +219,23 @@ export function StoryReader({id,title,description,body,onClose}:{
  const [webgl,setWebgl]=useState(false);
  const shots=useRef<Map<string,HTMLCanvasElement>>(new Map());
  const blocks=useMemo(()=>blocksOf(title,description,body),[title,description,body]);
+ /** Скачанные иллюстрации. Холсту оборота нужна готовая картинка, поэтому они
+  *  загружаются заранее, вместе со снимками соседних страниц. */
+ const pictures=useRef<Map<string,HTMLImageElement|null>>(new Map());
+ const pictureWidth=useRef(0);
+ /** Идущие сейчас петли и кадры, на которых их застал оборот. */
+ const moving=useRef<Map<string,HTMLVideoElement>>(new Map());
+ const track=useCallback((pic:string,node:HTMLVideoElement|null)=>{
+  if(node)moving.current.set(pic,node);else moving.current.delete(pic);},[]);
+ const [held,setHeld]=useState<ReadonlyMap<string,Held>>(NONE_HELD);
+ const heldNow=useRef<ReadonlyMap<string,Held>>(NONE_HELD);
+ const hold=useCallback((next:ReadonlyMap<string,Held>)=>{heldNow.current=next;setHeld(next);},[]);
+ const calm=useCalm();
+ const animated=prefs.motion&&!calm;
+ const [arrived,setArrived]=useState(0);
+ const srcOf=useCallback((pic:Picture)=>pictureSrc(id,pic.id,frame.shot),[id,frame.shot]);
  /** Примета текущего вида страницы: от неё зависит каждый снимок. */
- const look=`${prefs.size}|${prefs.serif}|${prefs.theme}|${frame.width}|${frame.height}|${frame.top}|${frame.left}|${frame.lead}|${frame.cols}|${pages.length}`;
+ const look=`${prefs.size}|${prefs.serif}|${prefs.theme}|${frame.width}|${frame.height}|${frame.top}|${frame.left}|${frame.lead}|${frame.cols}|${pages.length}|${arrived}`;
 
  // Сброса loaded здесь нет намеренно: читалка смонтирована с key по id, и на
  // другую историю она заходит новым экземпляром, а не сменой поля.
@@ -215,7 +276,7 @@ export function StoryReader({id,title,description,body,onClose}:{
    ?"Georgia,'Times New Roman',serif"
    :(typeof document==='undefined'?'sans-serif'
      :getComputedStyle(document.documentElement).getPropertyValue('--font-ui').trim()||'sans-serif');
-  const size=(kind:Kind)=>kind==='title'?Math.round(prefs.size*TITLE_SCALE):prefs.size;
+  const size=(kind:Kind)=>kind==='title'?Math.round(prefs.size*TITLE_SCALE):kind==='chapter'?Math.round(prefs.size*CHAPTER_SCALE):prefs.size;
   return {family,size,
    css:(kind:Kind)=>(kind==='title'?'700 ':kind==='intro'?'italic ':'')+size(kind)+'px '+family};
  },[prefs.serif,prefs.size]);
@@ -284,7 +345,14 @@ export function StoryReader({id,title,description,body,onClose}:{
    // заново — ровно то, на что владелец и жаловался.
    const full=fullGauge.current?fullGauge.current.getBoundingClientRect().height/zoomOf(fullGauge.current)||free:free;
    const rows=Math.max(1,Math.floor(full/lead));
+   const bleed=cols===1&&!book&&!lying;
+   if(!pictureWidth.current){
+    const need=(bleed?box.clientWidth:width)*Math.min(3,(window.devicePixelRatio||1)*zoomOf(box));
+    pictureWidth.current=PICTURE_WIDTHS.find(w=>w>=need*.9)??1280;}
    const gauge=document.createElement('canvas').getContext('2d');
+   // Поле полного экрана, а не нынешнее: с панелями оно другое, и рассказ
+   // разбивался бы на страницы заново при каждом их появлении.
+   const edge=fullGauge.current?.offsetTop??0;
    const columns=paginate(blocks,{
     width,rows,
     measure:(text,kind)=>{
@@ -292,7 +360,13 @@ export function StoryReader({id,title,description,body,onClose}:{
      gauge.font=fonts.css(kind);
      return gauge.measureText(text).width;},
     height:kind=>kind==='title'?TITLE_ROWS:1,
-    after:kind=>book&&kind==='para'?0:1,indent});
+    after:kind=>kind==='num'||(kind==='pic'&&bleed)||(book&&kind==='para')?0:1,indent,
+    // Над первой строкой до края экрана есть поле, и картинка главы его
+    // занимает: в строках сетки её высота меньше на это поле.
+    picture:pic=>{
+     const chapter=pic.place==='chapter',across=chapter&&bleed?box.clientWidth:width;
+     const want=(across*pic.h/pic.w-(chapter&&bleed?edge:0))/lead;
+     return Math.max(3,Math.min(Math.floor(rows*(chapter?CHAPTER_SHARE:TEXT_SHARE)),Math.round(want)));}});
    // Страницы разворота — пары столбцов: левая и правая. Оборот листает
    // разворот целиком, как в книге.
    const laid=cols===1?columns:Array.from({length:Math.ceil(columns.length/2)},(_,i)=>[
@@ -319,7 +393,9 @@ export function StoryReader({id,title,description,body,onClose}:{
    // и холст обязан совпасть с ней до пикселя.
    const slack=Math.max(0,free-rows*shownLead);
    setFrame({width:shownWidth,height:rows*shownLead,left:(box.clientWidth-spread)/2,
-    top:insets.current.top+slack/2,lead:shownLead,scale:grow,cols,gap:shownGap,pad:slack/2,indent:indent*grow,book});
+    top:insets.current.top+slack/2,lead:shownLead,scale:grow,cols,gap:shownGap,pad:slack/2,indent:indent*grow,book,bleed,stage:box.clientWidth,shot:pictureWidth.current,
+    over:Math.max(0,insets.current.top+slack/2-(chrome?headerHeight:0)),
+    under:chrome?slack/2:insets.current.bottom+slack/2});
    const next=Math.round(Math.min(1,Math.max(0,wanted.current))*(laid.length-1));
    setPage(Number.isFinite(next)?Math.min(laid.length-1,Math.max(0,next)):0);
   };
@@ -366,6 +442,15 @@ export function StoryReader({id,title,description,body,onClose}:{
   *  и не последнюю строку абзаца — как в наборе книги. */
  const justified=useCallback((line:Page[number])=>frame.book&&line.kind==='para'&&!line.last,[frame.book]);
 
+ /** Куда ложится картинка строки, верх которой на высоте y сцены. */
+ const pictureAt=useCallback((pic:Picture,rows:number,y:number,col:number)=>{
+  const h=rows*frame.lead,edge=frame.bleed&&pic.place!=='text';
+  const up=edge&&y<=frame.top+1?frame.over:0;
+  const down=edge&&pic.place==='page'?frame.under:0;
+  const box=edge?{x:0,y:y-up,w:frame.stage,h:h+up+down}:{x:frame.left+col*(frame.width+frame.gap),y,w:frame.width,h};
+  return {...fitPicture(pic,box,CROP[pic.place]),edge,fade:edge&&pic.place==='chapter'};
+ },[frame]);
+
  /** Рисует страницу на холсте — ровно теми же строками и в тех же местах, где
   *  они стоят в разметке. */
  const paint=useCallback((index:number,target:HTMLCanvasElement)=>{
@@ -384,17 +469,41 @@ export function StoryReader({id,title,description,body,onClose}:{
   ctx.fillRect(0,0,wide,high);
   const ink=css.getPropertyValue('--tt-ink').trim()||'#fff';
   const soft=css.getPropertyValue('--tt-soft').trim()||ink;
-  ctx.textBaseline='middle';
   // У каждой страницы разворота своя высота: правая начинается сверху.
   const ys=[frame.top,frame.top];
+  const tint=css.getPropertyValue('--tt-accent').trim()||soft;
   for(const line of pages[index]??[]){
    const c=line.col??0;
+   if(line.pic){
+    const {at,from,edge,fade}=pictureAt(line.pic,line.rows,ys[c]!,c),image=heldNow.current.get(line.pic.id)?.frame??pictures.current.get(line.pic.id);
+    ctx.save();
+    if(!edge){ctx.beginPath();ctx.roundRect(at.x,at.y,at.w,at.h,6);ctx.clip();}
+    // Ещё не скачалась — ровное место того же тона, что и в разметке.
+    if(image){
+     const [w,h]=image instanceof HTMLCanvasElement?[image.width,image.height]:[image.naturalWidth,image.naturalHeight];
+     ctx.drawImage(image,from.x*w,from.y*h,from.w*w,from.h*h,at.x,at.y,at.w,at.h);}
+    else{ctx.globalAlpha=.08;ctx.fillStyle=soft;ctx.fillRect(at.x,at.y,at.w,at.h);ctx.globalAlpha=1;}
+    if(fade){
+     const [r,g,b]=toRgb(css.getPropertyValue('--tt-paper')).map(v=>Math.round(v*255)),end=at.y+at.h;
+     const veil=ctx.createLinearGradient(0,at.y+at.h*FADE,0,end);
+     veil.addColorStop(0,`rgba(${r},${g},${b},0)`);veil.addColorStop(1,`rgb(${r},${g},${b})`);
+     ctx.fillStyle=veil;ctx.fillRect(at.x,at.y+at.h*FADE,at.w,at.h*(1-FADE)+1);}
+    ctx.restore();
+    ys[c]=ys[c]!+line.rows*frame.lead;continue;
+   }
    ctx.font=shown.css(line.kind);
    ctx.letterSpacing=line.kind==='title'?(-shown.size(line.kind)*0.02)+'px':'0px';
-   ctx.fillStyle=line.kind==='intro'?soft:ink;
-   const x=frame.left+c*(frame.width+frame.gap)+(frame.book&&line.kind==='para'&&line.first?frame.indent:0),y=ys[c]!+line.rows*frame.lead/2;
+   ctx.fillStyle=line.kind==='intro'?soft:line.kind==='num'?tint:ink;
+   const x=frame.left+c*(frame.width+frame.gap)+(frame.book&&line.kind==='para'&&line.first?frame.indent:0),letter=ctx.measureText('Ё');
+   // Базовая линия — как её считает разметка: подъём и спуск шрифта округлены
+   // до точки, половина лишней высоты строки — вниз до целой. С «middle» холст
+   // держал крупные заголовки почти на точку выше, и в начале оборота они
+   // вздрагивали.
+   const up=Math.round(letter.fontBoundingBoxAscent),tall=line.rows*frame.lead;
+   const y=ys[c]!+Math.floor((tall-up-Math.round(letter.fontBoundingBoxDescent))/2)+up;
    const words=line.text.split(' ');
-   if(justified(line)&&words.length>1){
+   if(line.center){ctx.textAlign='center';ctx.fillText(line.text,frame.left+c*(frame.width+frame.gap)+frame.width/2,y);ctx.textAlign='left';}
+   else if(justified(line)&&words.length>1){
     // Выключка по ширине — как в разметке (text-align: justify): лишнее место
     // строки делится поровну между пробелами.
     const sizes=words.map(word=>ctx.measureText(word).width);
@@ -405,7 +514,7 @@ export function StoryReader({id,title,description,body,onClose}:{
    }else ctx.fillText(line.text,x,y);
    ys[c]=ys[c]!+line.rows*frame.lead;
   }
- },[shown,frame,pages,justified]);
+ },[shown,frame,pages,justified,pictureAt]);
 
  /**
   * Запасной кадр — без WebGL. Страница съезжает в сторону оборота и тает.
@@ -464,9 +573,10 @@ export function StoryReader({id,title,description,body,onClose}:{
   *  доводка принадлежала: быстрый рывок успевает закончиться раньше, чем
   *  React успевает отрисовать начало оборота. */
  const land=useCallback((now:Flip,turned:boolean)=>{
-  if(turned){wanted.current=total>1?now.to/(total-1):0;setPage(now.to);}
+  // Страница легла обратно — кадр движения ещё нужен; ушла — уже нет.
+  if(turned){wanted.current=total>1?now.to/(total-1):0;setPage(now.to);if(heldNow.current.size)hold(NONE_HELD);}
   part.current=0;put(null);
- },[total,put]);
+ },[total,put,hold]);
 
  /** Завести оборот: нарисовать обе страницы на холсты и отдать их шейдеру. */
  /**
@@ -488,6 +598,20 @@ export function StoryReader({id,title,description,body,onClose}:{
   return node;
  },[paint,look]);
 
+ // Иллюстрации этой страницы и двух следующих — заранее: к началу оборота
+ // картинка обязана быть готова, иначе лист перевернулся бы с пустым местом.
+ useEffect(()=>{
+  if(!loaded||!frame.width)return;
+  for(const at of [page,page+1,page+2,page-1])for(const line of pages[at]??[]){
+   const pic=line.pic;if(!pic||pictures.current.has(pic.id))continue;
+   pictures.current.set(pic.id,null);
+   const image=new Image();image.src=srcOf(pic);
+   void image.decode().then(()=>{pictures.current.set(pic.id,image);setArrived(n=>n+1);},
+    // Не скачалась (нет сети) — попробуем снова на следующей странице.
+    ()=>{pictures.current.delete(pic.id);});
+  }
+ },[page,pages,loaded,frame.width,srcOf]);
+
  // Соседние страницы рисуются заранее, в спокойную минуту. Кэш сбрасывается
  // вместе с разбивкой и оформлением: иначе на экран попал бы снимок от прежнего
  // размера шрифта.
@@ -503,9 +627,24 @@ export function StoryReader({id,title,description,body,onClose}:{
 
  const begin=useCallback((next:Flip)=>{
   const gl=curl.current;
-  if(gl)gl.pages(sheetFor(next.from),sheetFor(next.to));
+  // На странице шло движение: лист обязан уйти с тем кадром, который человек
+  // видел в этот миг, а не с первым. Такой снимок рисуется заново и в запас
+  // не кладётся.
+  const caught=new Map<string,Held>();
+  for(const line of pages[next.from]??[]){
+   const node=line.pic&&moving.current.get(line.pic.id);
+   if(!line.pic||!node||node.readyState<2||!node.videoWidth)continue;
+   const frame=document.createElement('canvas');frame.width=node.videoWidth;frame.height=node.videoHeight;
+   frame.getContext('2d')?.drawImage(node,0,0);
+   caught.set(line.pic.id,{frame,time:node.currentTime});
+  }
+  if(caught.size||heldNow.current.size)hold(caught);
+  if(gl){
+   let from:HTMLCanvasElement;
+   if(caught.size){from=document.createElement('canvas');paint(next.from,from);}else from=sheetFor(next.from);
+   gl.pages(from,sheetFor(next.to));}
   part.current=0;put(next);
- },[sheetFor,put]);
+ },[sheetFor,put,paint,pages,hold]);
 
  // Нажатие по краю и перемотка ползунком заводят тот же лист, что и палец,
  // только гнёт его не палец, а доводка.
@@ -520,8 +659,8 @@ export function StoryReader({id,title,description,body,onClose}:{
   if(!Number.isFinite(next))return;
   stopRun();touch.current=null;part.current=0;put(null);
   const target=Math.min(total-1,Math.max(0,Math.round(next)));
-  wanted.current=total>1?target/(total-1):0;setPage(target);
- },[total,stopRun,put]);
+  wanted.current=total>1?target/(total-1):0;setPage(target);if(heldNow.current.size)hold(NONE_HELD);
+ },[total,stopRun,put,hold]);
  const seekAt=(x:number,element:HTMLElement)=>{
   const r=element.getBoundingClientRect(),z=zoomOf(element);
   seek(Math.min(1,Math.max(0,((x-r.left)/z-9)/Math.max(1,r.width/z-18)))*(total-1));
@@ -620,24 +759,35 @@ export function StoryReader({id,title,description,body,onClose}:{
  const toggleMark=()=>{haptic();
   if(here){saveMarks(marks.filter(m=>m!==here),ratio);return;}
   const lines=pages[page]??[];
-  const text=(lines.find(line=>line.kind==='para')??lines[0])?.text??'';
+  const text=(lines.find(line=>line.kind==='para'&&line.text)??lines.find(line=>line.text))?.text||t('reader.picture');
   saveMarks([{ratio,text:text.trim().slice(0,90),at:Date.now()},...marks].slice(0,50),ratio);
  };
 
  /** Одна страница в разметке. Настоящий текст, а не картинка: его выделяют,
   *  его читает экранный диктор. */
  // Разворот — две такие полосы рядом. Строки в них стоят от верха, а не
- // посередине: короткая последняя страница иначе съехала бы вниз и не
+ // посередине: короткая последняя страница главы иначе съехала бы вниз и не
  // совпала с холстом оборота.
- const sheetOf=(index:number,copy:boolean)=><>{Array.from({length:frame.cols},(_,c)=>
-  <div key={c} className={'tt-reader-page'+(copy?' is-copy':'')+(frame.cols>1?' is-spread':'')} ref={copy||c>0?undefined:sheetRef}
-   style={{left:frame.left+c*(frame.width+frame.gap),width:frame.width,...(frame.cols>1?{paddingTop:frame.pad}:{})}} aria-hidden={copy?true:undefined}>
-   {(pages[index]??[]).filter(line=>(line.col??0)===c).map((line,at)=>
-    <div key={at} className={'tt-reader-line is-'+line.kind+(justified(line)?' is-justify':'')}
-     style={{height:line.rows*frame.lead,font:shown.css(line.kind),
-      ...(frame.book?{lineHeight:line.rows*frame.lead+'px'}:{}),
+ const figureOf=(line:Page[number],top:number,col:number,copy:boolean)=>{
+  const pic=line.pic!,left=frame.left+col*(frame.width+frame.gap);
+  const {at,from,edge,fade}=pictureAt(pic,line.rows,top,col);
+  const lay={width:at.w/from.w,height:at.h/from.h,left:-from.x*at.w/from.w,top:-from.y*at.h/from.h};
+  return <div className={'tt-reader-picture'+(edge?' is-edge':'')+(fade?' is-fade':'')} data-place={pic.place}
+   style={{left:at.x-left,top:at.y-top,width:at.w,height:at.h}}>
+   { }
+   <img src={srcOf(pic)} alt={t('reader.picture')} draggable={false} decoding="sync"
+    style={lay}/>
+   {pic.live&&animated&&!copy&&<LivePicture key={pic.id} src={motionSrc(id,pic.id)} style={lay} held={held.get(pic.id)} id={pic.id} onNode={track}/>}</div>;};
+ const topsOf=(lines:Page)=>{let y=frame.top;return lines.map(line=>{const at=y;y+=line.rows*frame.lead;return at;});};
+ const sheetOf=(index:number,copy:boolean)=><>{Array.from({length:frame.cols},(_,c)=>{
+  const lines=(pages[index]??[]).filter(line=>(line.col??0)===c),tops=topsOf(lines);return <div key={c} className={'tt-reader-page'+(copy?' is-copy':'')+(frame.cols>1?' is-spread':'')} ref={copy||c>0?undefined:sheetRef}
+   style={{left:frame.left+c*(frame.width+frame.gap),width:frame.width,paddingTop:frame.pad}} aria-hidden={copy?true:undefined}>
+   {lines.map((line,at)=>line.pic
+    ?<div key={at} className="tt-reader-line is-pic" style={{height:line.rows*frame.lead}}>{figureOf(line,tops[at]!,c,copy)}</div>
+    :<div key={at} className={'tt-reader-line is-'+line.kind+(justified(line)?' is-justify':'')+(line.center?' is-center':'')}
+     style={{height:line.rows*frame.lead,font:shown.css(line.kind),lineHeight:line.rows*frame.lead+'px',
       ...(frame.book&&line.kind==='para'&&line.first?{paddingLeft:frame.indent}:{})}}>{line.text}</div>)}
-  </div>)}</>;
+  </div>;})}</>;
 
  return <div className={'tt-reader tt-reader-'+prefs.theme+(book?' is-book':'')} data-chrome={chrome?'on':'off'}
   style={{'--tt-reader-top':headerHeight+'px'} as CSSProperties}>
@@ -673,7 +823,7 @@ export function StoryReader({id,title,description,body,onClose}:{
    </>}
    {/* Мерка полного экрана: по ней считается разбивка. См. story-reader.css. */}
    <span className="tt-reader-gauge" ref={fullGauge} aria-hidden="true"/>
-   <span className="tt-reader-folio">{page+1}</span>
+   <span className="tt-reader-folio" data-over={frame.bleed&&(pages[page]??[]).some(line=>line.pic?.place==='page')||undefined}>{page+1}</span>
   </div>
   {/* Прогресс виден вместе с управлением; режим чтения скрывает его. */}
   <div className="tt-reader-progress" role="progressbar" aria-label={t('reader.progress')}
@@ -756,6 +906,16 @@ export function StoryReader({id,title,description,body,onClose}:{
       <button type="button" className={prefs.spread?'':'is-active'} aria-pressed={!prefs.spread} onClick={()=>{haptic();savePrefs({...prefs,spread:false});}}>{t('reader.spreadOne')}</button>
      </div>
     </div>}
+    {/* Есть только у рассказа с живыми иллюстрациями. Просьба системы убавить
+        движение сильнее: тогда выключатель стоит выключенным и не нажимается. */}
+    {blocks.some(block=>block.pic?.live)&&<label className="tt-reader-row">
+     <span>{t('reader.motion')}</span>
+     <span className="tt-reader-switch">
+      <input type="checkbox" checked={animated} disabled={calm}
+       onChange={e=>{haptic('heavy');savePrefs({...prefs,motion:e.target.checked});}}/>
+      <span className="tt-reader-switch-track" aria-hidden="true"/>
+     </span>
+    </label>}
     {/* Переключатель нарисован разметкой, а не свойством appearance: оно
         доходит не до каждого движка, и на телефоне владельца вместо тумблера
         оставалась системная галочка. Сам флажок спрятан, но остаётся

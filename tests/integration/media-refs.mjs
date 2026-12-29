@@ -59,17 +59,21 @@ const file = path.join(root, '.test-media-refs.db');
 const db = new Database(file);
 try {
  db.exec(`CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
-  CREATE TABLE posts(id TEXT PRIMARY KEY, audio_key TEXT, cover_key TEXT);
+  CREATE TABLE posts(id TEXT PRIMARY KEY, audio_key TEXT, cover_key TEXT, kind TEXT, body TEXT);
   CREATE TABLE broadcasts(id TEXT PRIMARY KEY, cover_key TEXT);`);
  db.prepare('INSERT INTO settings VALUES (?,?)').run('calmArt', 'cover/calm');
  db.prepare('INSERT INTO settings VALUES (?,?)').run('channelArt', 'cover/channel');
- db.prepare('INSERT INTO posts VALUES (?,?,?)').run('p1', 'audio/one', 'cover/one');
+ db.prepare('INSERT INTO posts(id,audio_key,cover_key) VALUES (?,?,?)').run('p1', 'audio/one', 'cover/one');
+ // Иллюстрации: ссылка стоит внутри текста истории. У живой файлов два.
+ const still = '0f8c1d2e-1111-4222-8333-444455556666', live = '1f8c1d2e-1111-4222-8333-444455556666';
+ db.prepare("INSERT INTO posts(id,kind,body) VALUES ('s1','story',?)").run(`Текст.\n\n[[иллюстрация глава ${still} 1600x900]]\n\n[[иллюстрация страница ${live} 900x1600 живая]]`);
  db.prepare('INSERT INTO broadcasts VALUES (?,?)').run('b1', 'cover/live');
 
  const used = referencedMediaKeys(db);
- for (const key of ['cover/calm', 'cover/channel', 'audio/one', 'cover/one', 'cover/live']) {
+ for (const key of ['cover/calm', 'cover/channel', 'audio/one', 'cover/one', 'cover/live', 'cover/' + still, 'cover/' + live, 'motion/' + live]) {
   assert.ok(used.has(key), 'сборщик потерял ссылку на ' + key);
  }
+ assert.equal(used.has('motion/' + still), false, 'обычной картинке приписан файл движения');
  assert.equal(used.has('cover/nobody'), false, 'сборщик придумал лишнюю ссылку');
 
  // Эфир, который удаляется этим же проходом, держать файл не должен.

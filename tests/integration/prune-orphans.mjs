@@ -15,6 +15,10 @@ try {
  const recording = (id, state, postId) => db.prepare('INSERT INTO live_recordings (id,owner_id,title,state,post_id,created_at,updated_at) VALUES (?,?,?,?,?,?,?)').run(id, 'owner', 'Эфир ' + id, state, postId, now, now);
  const broadcast = (id, active) => db.prepare('INSERT INTO broadcasts (id,owner_id,title,active,heartbeat) VALUES (?,?,?,?,?)').run(id, 'owner', 'Эфир ' + id, active, now);
 
+ // Иллюстрации истории: на них ссылается только метка внутри текста. Рисунок
+ // и петля живой иллюстрации обязаны пережить уборку, ничья петля — нет.
+ const art = '0f8c1d2e-1111-4222-8333-444455556666';
+ db.prepare("INSERT INTO posts (id,kind,title,body,published,created_at) VALUES ('tale','story','История',?,1,?)").run(`Текст.\n\n[[иллюстрация глава ${art} 1600x900 живая]]`, now);
  // Живой выпуск со звуком и обложкой; его запись эфира трогать нельзя.
  post('keep-post', 'audio/keep.m4a', 'cover/keep.jpg');
  recording('kept-by-post', 'ready', 'keep-post');
@@ -42,6 +46,7 @@ try {
 
  await mkdir(path.join(env.STORAGE_DIR, 'audio'), {recursive: true});
  await mkdir(path.join(env.STORAGE_DIR, 'cover'), {recursive: true});
+ await mkdir(path.join(env.STORAGE_DIR, 'motion'), {recursive: true});
  const file = async (key, bytes) => {
   await writeFile(path.join(env.STORAGE_DIR, key), 'x'.repeat(bytes));
   await writeFile(path.join(env.STORAGE_DIR, key + '.meta.json'), '{}');
@@ -53,10 +58,14 @@ try {
  await file('cover/orphan.jpg', 2048);  // ничей
  await file('cover/dead.jpg', 1536);    // обложка удаляемого эфира
 
+ const kept = ['audio/keep.m4a', 'cover/keep.jpg', 'cover/art.png', 'cover/' + art, 'motion/' + art];
+ const gone = ['audio/orphan.m4a', 'cover/orphan.jpg', 'cover/dead.jpg', 'motion/orphan'];
+ for (const key of ['cover/' + art, 'motion/' + art, 'motion/orphan']) await file(key, 700);
+
  // Старым файлам сдвигаем время изменения назад: порог по возрасту защищает
  // ровно тот промежуток, когда файл уже загружен, а публикация ещё не сохранена.
  const long = Date.now() - 72 * 3600 * 1000;
- for (const key of ['audio/keep.m4a', 'cover/keep.jpg', 'cover/art.png', 'audio/orphan.m4a', 'cover/orphan.jpg', 'cover/dead.jpg']) {
+ for (const key of [...kept, ...gone]) {
   await utimes(path.join(env.STORAGE_DIR, key), new Date(long), new Date(long));
  }
  // А этот загружен только что — его нельзя трогать ни при каких обстоятельствах.
@@ -65,7 +74,7 @@ try {
  const prune = (...args) => execFileSync(process.execPath, ['server/prune-orphans.mjs', ...args], {cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe']});
  const report = prune();
  assert.match(report, /без выпуска и файлов 3/, 'находит все три мёртвых эфира, включая тот, у которого нет записи');
- assert.match(report, /ничьих 3/, 'обложка удаляемого эфира тоже считается ничьей');
+ assert.match(report, /ничьих 4/, 'обложка удаляемого эфира тоже считается ничьей');
  assert.ok(existsSync(path.join(env.STORAGE_DIR, 'audio/orphan.m4a')), 'отчёт ничего не удаляет');
 
  assert.ok(existsSync(path.join(env.STORAGE_DIR, 'audio/in-flight.m4a')), 'свежая загрузка не должна попадать в отчёт');
@@ -78,10 +87,10 @@ try {
  assert.deepEqual(ids, ['has-files', 'kept-by-post', 'on-air'], 'остаются живой выпуск, идущий эфир и запись с файлами');
  assert.deepEqual(after.prepare('SELECT id FROM broadcasts ORDER BY id').all().map(r => r.id), ['has-files', 'kept-by-post', 'on-air'], 'эфиры удаляются вместе со своими записями, включая строку без записи');
  after.close();
- for (const key of ['audio/keep.m4a', 'cover/keep.jpg', 'cover/art.png']) {
+ for (const key of kept) {
   assert.ok(existsSync(path.join(env.STORAGE_DIR, key)), key + ' используется и должен остаться');
  }
- for (const key of ['audio/orphan.m4a', 'cover/orphan.jpg', 'cover/dead.jpg']) {
+ for (const key of gone) {
   assert.ok(!existsSync(path.join(env.STORAGE_DIR, key)), key + ' ничей и должен быть удалён');
   assert.ok(!existsSync(path.join(env.STORAGE_DIR, key + '.meta.json')), 'метаданные удаляются вместе с файлом');
  }

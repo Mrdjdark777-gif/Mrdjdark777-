@@ -73,7 +73,7 @@ try {
  const busy = db.prepare('SELECT COUNT(*) AS n FROM live_recordings WHERE state IN (' + LIVE_BUSY_STATES.map(() => '?').join(',') + ')').get(...LIVE_BUSY_STATES).n;
  const orphans = [];
  let young = 0;
- if (!busy) for (const folder of ['audio', 'cover']) {
+ if (!busy) for (const folder of ['audio', 'cover', 'motion']) {
   let names;
   try { names = await readdir(path.join(storage, folder)); } catch { continue; }
   for (const name of names) {

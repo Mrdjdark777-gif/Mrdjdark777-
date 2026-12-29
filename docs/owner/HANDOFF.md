@@ -83,6 +83,22 @@ Set-ExecutionPolicy -Scope Process Bypass -Force; $f=$null; foreach($r in 'D:\',
 
 ## Current state
 
+- 29 December: illustrations in the reader, still and moving («живые
+  иллюстрации», the owner's idea: "like in Harry Potter"). A picture is a marker
+  line inside the story text, `[[иллюстрация глава|страница|текст <uuid> WxH
+  живая?]]` (`lib/story-pictures.mjs`); the author never types it: the editor has
+  the button «Вставить иллюстрацию» and a list with the place of each picture
+  (`components/studio/story-pictures.tsx`, `lib/story-edit.ts`). Chapters are
+  recognised by `chapterLines` in `lib/page-text.ts` and start on a new page.
+  A moving picture is uploaded as a clip up to 20 seconds (`/api/motion`,
+  `lib/story-clip.ts`): ffmpeg drops the sound, hides the seam of the loop and
+  stores two files under one id, `motion/<uuid>` and its first frame
+  `cover/<uuid>`. The still is always on the page; the movement plays only on
+  the open page and gives way to the reader's switch, to "reduce motion", to
+  data saving and to the traffic limit. Whoever cleans up or copies files must
+  ask `pictureKeys`, otherwise illustrations look unreferenced and get deleted.
+  Checks: `tests/browser/story-pictures.mjs`, `tests/unit/page-text.mjs`,
+  `tests/integration/media-refs.mjs`. Not checked on a real phone yet.
 - 29 December: a design pass over the secondary places, after the owner asked
   what looked out of place. Own 404 page (`app/not-found.tsx`), all dialogs on
   the common panel surface with a 44 px close button, toasts in the app
@@ -301,6 +317,9 @@ Reader notes for whoever touches it:
 - The WebGL context is created once and the paper colour is passed separately
   (`Curl.paper()`). **Never recreate the canvas** — that killed the turn for the
   rest of the session.
+- The page and the canvas must match to the pixel, pictures included: one
+  `fitPicture` for both, and one baseline rule for text. When a turn starts on a
+  moving picture, the sheet takes the frame that was on screen (`begin`).
 - A page snapshot remembers the settings it was taken with (size, serifs,
   background, column width).
 - The turn speed on a real phone has not been measured.

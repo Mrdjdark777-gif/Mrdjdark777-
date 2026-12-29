@@ -19,10 +19,18 @@
  * сетке из строк, и целые числа не дают половине букв свисать за край страницы.
  */
 
-export type Kind = 'title' | 'intro' | 'para';
+import {isPictureLine, pictureOf} from '@/lib/story-pictures.mjs';
 
-/** Смысловой кусок рассказа: заголовок, вступление или абзац. */
-export type Block = {kind: Kind; text: string};
+/** num и chapter — номер главы и её название; pic — иллюстрация. */
+export type Kind = 'title' | 'intro' | 'num' | 'chapter' | 'para' | 'pic';
+
+/** Иллюстрация: размер известен заранее, из метки в тексте. */
+export type Picture = {id: string; place: 'chapter' | 'page' | 'text'; w: number; h: number; live?: boolean};
+
+/** Смысловой кусок рассказа: заголовок, вступление, глава, абзац, картинка. */
+export type Block = {kind: Kind; text: string; pic?: Picture;
+ /** С этого куска начинается глава: он открывает новую страницу. */
+ opens?: boolean};
 
 /** Готовая строка на странице. */
 export type Line = {
@@ -35,6 +43,9 @@ export type Line = {
  last?: boolean;
  /** Сколько строк сетки занимает эта строка. Заголовок — выше остальных. */
  rows: number;
+ /** Строка стоит посередине полосы: глава и титульная страница. */
+ center?: boolean;
+ pic?: Picture;
  /** Столбец разворота: 0 — левая страница, 1 — правая. Боком читалка
   *  показывает две страницы рядом, как раскрытая книга. */
  col?: number;
@@ -55,6 +66,8 @@ export type Metrics = {
  after: (kind: Kind) => number;
  /** Отступ первой строки абзаца в пикселях: на неё влезает меньше слов. */
  indent?: number;
+ /** Сколько строк сетки занимает картинка. На всю страницу — не спрашивают. */
+ picture?: (pic: Picture) => number;
 };
 
 /**
@@ -110,25 +123,83 @@ export function wrap(block: Block, metrics: Metrics): Line[] {
  * бы учтена в счёте, но не нарисована: абзацы слиплись бы, а низ страницы
  * остался бы пустым ровно на столько, сколько пустых строк проглотили. Так и
  * вышло на первом же снимке.
+ *
+ * Глава начинается с новой страницы. Картинка главы стоит над её названием.
+ * Картинка на всю страницу и картинка среди текста не рвут абзац и не
+ * оставляют под собой пустого места: не помещается здесь — текст дописывает
+ * страницу до конца, а картинка встаёт в начало следующей. Так вклеивают
+ * иллюстрации в печатных книгах.
  */
 export function paginate(blocks: Block[], metrics: Metrics): Page[] {
  const limit = Math.max(1, Math.floor(metrics.rows));
  const pages: Page[] = [];
  let page: Page = [];
  let used = 0;
- const close = () => {if (page.length) {pages.push(page); page = []; used = 0;}};
+ let body = false;
+ /** Картинки, которые ждут следующей страницы. */
+ const waiting: Line[] = [];
+ const put = (line: Line) => {page.push(line); used += line.rows;};
+ const settle = () => {
+  while (waiting.length) {
+   const line = waiting[0];
+   if (line.pic!.place === 'page') {
+    if (page.length) return;
+    waiting.shift(); pages.push([line]); continue;
+   }
+   if (used + line.rows > limit) return;
+   waiting.shift(); put(line);
+   if (used + 1 < limit) put({text: '', kind: 'pic', first: false, rows: 1});
+  }
+ };
+ const close = () => {if (page.length) {pages.push(page); page = []; used = 0;} settle();};
+ /** Дописать всё, что накопилось: дальше начинается глава или конец. */
+ const finish = () => {close(); while (page.length || waiting.length) close();};
  for (let index = 0; index < blocks.length; index++) {
   const block = blocks[index];
+  if (block.opens && (body || block.pic)) {
+   // До первой главы на странице только название и вступление — это титульный
+   // лист: ставим его посередине, а не строчкой под верхним краем.
+   if (!body && page.length) {
+    page = [{text: '', kind: 'title', first: false, rows: Math.max(1, Math.floor((limit - used) * 0.38))},
+     ...page.map(line => ({...line, center: true}))];
+   }
+   finish();
+   // Глава без картинки начинается чуть ниже верхнего края, как в книге.
+   if (!block.pic && limit > 14) put({text: '', kind: 'chapter', first: false, rows: 2});
+  }
+  if (block.pic) {
+   body = true;
+   const place = block.pic.place;
+   const rows = place === 'page' ? limit : Math.min(limit, Math.max(1, Math.round(metrics.picture?.(block.pic) ?? 1)));
+   const line: Line = {text: '', kind: 'pic', first: true, last: true, rows, pic: block.pic};
+   if (place === 'chapter') {
+    put(line);
+    const gap = Math.max(0, Math.round(metrics.after('pic')));
+    if (gap && used + gap < limit) put({text: '', kind: 'pic', first: false, rows: gap});
+   } else if (place === 'page') {
+    if (page.length || waiting.length) waiting.push(line); else pages.push([line]);
+   } else {
+    const above = page.length && page[page.length - 1].text ? 1 : 0;
+    if (waiting.length || used + above + rows > limit) waiting.push(line);
+    else {
+     if (above) put({text: '', kind: 'pic', first: false, rows: 1});
+     put(line);
+     if (used + 1 < limit) put({text: '', kind: 'pic', first: false, rows: 1}); else close();
+    }
+   }
+   continue;
+  }
   const lines = wrap(block, metrics);
   if (!lines.length) continue;
+  if (block.kind === 'para') body = true;
   for (let at = 0; at < lines.length; at++) {
    const line = lines[at];
-   if (used + line.rows > limit) close();
+   while (page.length && used + line.rows > limit) close();
    // Заголовок не остаётся один на дне страницы: если за ним на этой странице
    // нет места ни для одной строки текста, он уходит целиком на следующую.
-   if (block.kind === 'title' && at === lines.length - 1 && used + line.rows >= limit) close();
-   page.push(line);
-   used += line.rows;
+   if ((block.kind === 'title' || block.kind === 'chapter') && at === lines.length - 1 && used + line.rows >= limit) close();
+   if (block.kind === 'chapter' || block.kind === 'num') line.center = true;
+   put(line);
   }
   const gap = Math.max(0, Math.round(metrics.after(block.kind)));
   // Пустая строка нужна только если после неё на странице ещё что-то будет.
@@ -137,13 +208,11 @@ export function paginate(blocks: Block[], metrics: Metrics): Page[] {
   // равно вставал на ту же страницу — вплотную к предыдущему: внизу страницы
   // абзацы слипались.
   if (gap && index < blocks.length - 1) {
-   if (used + gap < limit) {
-    page.push({text: '', kind: block.kind, first: false, rows: gap});
-    used += gap;
-   } else close();
+   if (used + gap < limit) put({text: '', kind: block.kind, first: false, rows: gap});
+   else close();
   }
  }
- close();
+ finish();
  return pages.length ? pages : [[]];
 }
 
@@ -174,15 +243,92 @@ export function reflow(lines: string[]): string[] {
  return out;
 }
 
+const ORDER='(?:[IVXLC]+|\\d{1,3}|перв\\S+|втор\\S+|трет\\S+|четв[её]рт\\S+|пят\\S+|шест\\S+|седьм\\S+|восьм\\S+|девят\\S+|десят\\S+)';
+const NAMED = new RegExp('^((?:Глава|Часть|Розділ|Частина|Capitolul|Partea|Capitolo|Parte|Chapter|Part)\\s+' + ORDER + ')(?:\\s*[.:—–-]\\s*(.+))?$', 'i');
+const SOLO = /^(?:Пролог|Эпилог|Епілог|Предисловие|Послесловие|Передмова|Післямова|Prolog|Epilog|Prologo|Epilogo)$/i;
+
+/**
+ * Заголовок главы — отдельная короткая строка: «I. Огни», «Глава 3»,
+ * «Глава первая. Шторм», «Эпилог», «# Название». Обычная фраза сюда не
+ * попадает: у заголовка нет точки на конце. Арабский номер без слова «Глава»
+ * заголовком не считаем — так выглядит пункт списка.
+ */
+export function chapterOf(line: string): {num: string; title: string} | null {
+ const text = line.trim();
+ if (!text || text.length > 80) return null;
+ const mark = /^#{1,3}\s+(.+)$/.exec(text);
+ if (mark) return chapterOf(mark[1].replace(/^#+\s*/, '')) ?? {num: '', title: mark[1].trim()};
+ if (SOLO.test(text)) return {num: '', title: text};
+ const named = NAMED.exec(text);
+ if (named) return named[2] ? {num: named[1], title: named[2].trim()} : {num: '', title: named[1]};
+ if (/[.!?…,;:]$/.test(text)) return null;
+ const roman = /^([IVXLC]{1,7})\.\s+(\S.*)$/.exec(text);
+ return roman ? {num: roman[1], title: roman[2].trim()} : null;
+}
+
+/** Похоже на название без номера: «Огни», «Дальний берег». */
+const bare = (line: string) => {
+ const text = line.trim();
+ return text.length <= 60 && /^[«"]?\p{Lu}/u.test(text) && !/[.!?…,;:]$/.test(text) && !/https?:|www\./i.test(text);
+};
+
+/**
+ * Где в тексте стоят названия глав: номер строки → номер и название.
+ *
+ * Название — всегда отдельная строка между пустыми (метка картинки рядом не
+ * мешает). Названия без номеров признаются, только если ни одна глава не
+ * подписана явно и таких строк хотя бы две: одинокая строка без точки в конце
+ * — скорее подпись или обрывок, чем глава.
+ */
+export function chapterLines(lines: string[]): Map<number, {num: string; title: string}> {
+ const edge = (at: number) => at < 0 || at >= lines.length || !lines[at].trim() || isPictureLine(lines[at]);
+ const alone = lines.map((line, at) => at).filter(at => !edge(at) && edge(at - 1) && edge(at + 1));
+ const named = new Map<number, {num: string; title: string}>();
+ for (const at of alone) {const found = chapterOf(lines[at]); if (found) named.set(at, found);}
+ if (named.size) return named;
+ const plain = alone.filter(at => bare(lines[at]));
+ return plain.length > 1 ? new Map(plain.map(at => [at, {num: '', title: lines[at].trim()}])) : named;
+}
+
 /** Из чего состоит рассказ. Пустые строки делят текст на абзацы; строки,
- *  разорванные жёстким переносом посреди фразы, склеиваются (см. reflow). */
+ *  разорванные жёстким переносом посреди фразы, склеиваются (см. reflow).
+ *  Строка-метка иллюстрации — отдельный кусок, где бы она ни стояла. */
 export function blocksOf(title: string, description: string | undefined, body: string): Block[] {
  const blocks: Block[] = [];
  if (title.trim()) blocks.push({kind: 'title', text: title.trim()});
  if (description && description.trim()) blocks.push({kind: 'intro', text: description.trim()});
+ const text = (lines: string[]) => {
+  for (const para of reflow(lines)) blocks.push({kind: 'para', text: para});
+ };
  // Пустая строка — абзац всегда. Склеиваются только строки внутри абзаца,
  // разорванные одиночным переносом.
- for (const chunk of body.split(/\n\s*\n/))
-  for (const text of reflow(chunk.split('\n'))) blocks.push({kind: 'para', text});
+ const all = body.split('\n'), chapters = chapterLines(all);
+ let lines: string[] = [];
+ all.forEach((line, at) => {
+  const chapter = chapters.get(at);
+  if (line.trim() && !chapter && !isPictureLine(line)) {lines.push(line); return;}
+  text(lines); lines = [];
+  if (chapter) {
+   if (chapter.num) blocks.push({kind: 'num', text: chapter.num, opens: true});
+   blocks.push({kind: 'chapter', text: chapter.title, opens: !chapter.num});
+   return;
+  }
+  const pic = pictureOf(line);
+  if (pic) blocks.push({kind: 'pic', text: '', pic});
+ });
+ text(lines);
+ // Картинка главы стоит над названием, даже если метку поставили под ним.
+ // Рядом нет никакой главы — это обычная картинка среди текста.
+ for (let at = 0; at < blocks.length; at++) {
+  const block = blocks[at];
+  if (block.pic?.place !== 'chapter') continue;
+  let start = at;
+  while (start > 0 && (blocks[start - 1].kind === 'chapter' || blocks[start - 1].kind === 'num')) start--;
+  const head = start < at ? start : at + 1;
+  if (!blocks[head]?.opens || blocks[head].pic) {block.pic = {...block.pic, place: 'text'}; continue;}
+  blocks[head].opens = false;
+  block.opens = true;
+  if (start < at) {blocks.splice(at, 1); blocks.splice(start, 0, block);}
+ }
  return blocks;
 }

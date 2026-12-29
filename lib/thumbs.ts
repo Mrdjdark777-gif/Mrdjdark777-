@@ -37,7 +37,7 @@ const DIR = normalize(/*turbopackIgnore: true*/ process.env.THUMB_DIR ?? 'data/t
  * раз пересжать картинку, а каталог раздуется до диска. Список закрывает это
  * начисто: чужой ширины просто не существует.
  */
-export const WIDTHS = [160, 320, 480, 640, 960] as const;
+export const WIDTHS = [160, 320, 480, 640, 960, 1280] as const;
 export type Width = (typeof WIDTHS)[number];
 
 /** Ширина из адреса: либо одна из разрешённых, либо никакой. */

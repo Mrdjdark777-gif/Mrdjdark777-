@@ -42,5 +42,6 @@ try{
  for(const a of airs) console.log(` - «${a.title}» обложка=${a.cover_key || 'НЕТ'} ${a.active ? 'идёт' : 'завершён'} id=${a.id}`);
  console.log('\nfiles storage/audio:', await count(path.join(storage, 'audio')));
  console.log('files storage/cover:', await count(path.join(storage, 'cover')));
+ console.log('files storage/motion:', await count(path.join(storage, 'motion')));
  if(withAudio === 0 && posts.length > 0) console.log('\nВНИМАНИЕ: публикации есть, но ни у одной нет ключа аудио.');
 }finally{ db.close(); }
