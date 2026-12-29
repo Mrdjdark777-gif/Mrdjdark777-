@@ -54,7 +54,9 @@ try{
  await api({kind:'story',title:'Плот',description:'Короткая история.',body:text,published:true});
  const list=await (await fetch(base+'/api/library',{headers:{cookie}})).json(),story=list.items.find(p=>p.title==='Плот');
  const full=async()=>(await (await fetch(base+'/api/library?id='+story.id,{headers:{cookie}})).json()).item.body;
- browser=await chromium.launch({executablePath:process.env.TT_BROWSER_EXECUTABLE||undefined});
+ // WebGL программный: на сервере проверок видеокарты нет, а без WebGL лист
+ // не гнётся и сравнивать было бы нечего.
+ browser=await chromium.launch({executablePath:process.env.TT_BROWSER_EXECUTABLE||undefined,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 
  // --- Автор ---------------------------------------------------------------
  {const ctx=await browser.newContext({viewport:{width:1280,height:900},locale:'ru-RU'});
