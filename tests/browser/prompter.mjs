@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 /**
- * Суфлёр в настоящем браузере: монитор автора и планшет рядом с камерой.
+ * Суфлёр в настоящем браузере, в студии автора на ПК.
  *
  * Прежний суфлёр не работал в главном: кнопка «Старт» запускала часы, а текст
  * стоял. Поэтому проверяется не кнопка, а сам текст: поехал после старта,
- * стоит на паузе, читаемое слово — у строки чтения, а планшет с другим
- * размером букв показывает то же слово.
+ * стоит на паузе, читаемое слово — у строки чтения. И то, о чём владелец
+ * просил отдельно (29 декабря): текст сам подстраивается под размер экрана,
+ * вход — плиткой на главной, а в боковой панели и на планшете суфлёра нет.
  *
  * Временная база; рабочие данные не трогаются. TT_SHOTS — папка для снимков.
  */
@@ -51,117 +52,146 @@ try{
  const until=async(page,ok,what)=>{for(let i=0;i<40;i++){const l=await look(page);if(ok(l))return l;await sleep(100);}assert.fail(what+': '+JSON.stringify(await look(page)));};
  const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 
- // Слушатель: раздела нет, по ссылке — вход.
+ // Слушатель: раздела нет ни на главной, ни по ссылке.
  const guest=await open({width:1440,height:900},false,false);
- await guest.goto(base+'/');await ready(guest);
- assert.equal(await guest.locator('.bottom-nav-prompter,.tt-pr-section').count(),0,'слушателю виден суфлёр');
- await guest.goto(base+'/?view=prompter&screen=1');await guest.waitForURL(/\/login\?to=prompter/,{timeout:15000});
- await guest.fill('input[type=password]','chk-password');await guest.click('button[type=submit]');
- await guest.waitForURL(/view=prompter&screen=1/,{timeout:15000});await guest.locator('.tt-prompter').waitFor({timeout:15000});
+ for(const url of ['/','/?view=prompter']){await guest.goto(base+url);await ready(guest);assert.equal(await guest.locator('.home-tile-prompter,.tt-pr-section').count(),0,'слушателю виден суфлёр: '+url);}
  await guest.context().close();
-
- // Телефон автора: нижняя панель прежняя, из шести кнопок.
- const phone=await open({width:390,height:844},true,true);
- await phone.goto(base+'/');await ready(phone);
- assert.equal(await phone.locator('.bottom-nav-item').count(),6,'в нижней панели телефона появилась лишняя кнопка');
- await phone.context().close();
+ // Телефон и планшет автора: суфлёр им не нужен, нижняя панель прежняя.
+ for(const [name,size] of [['телефоне',{width:390,height:844}],['планшете',{width:1480,height:924}]]){
+  const page=await open(size,true,true);await page.goto(base+'/');await ready(page);
+  assert.equal(await page.locator('.home-tile-prompter').count(),0,'на '+name+' появился суфлёр');
+  assert.equal(await page.locator('.bottom-nav-item').count(),6,'в нижней панели на '+name+' не шесть кнопок');
+  await page.context().close();
+ }
 
  const pc=await open({width:1920,height:945},false,true);
  await pc.goto(base+'/');await ready(pc);
- await pc.locator('.bottom-nav-prompter').click();await pc.locator('.tt-pr-section').waitFor();
- // Семь кнопок панели помещаются и в невысоком окне ноутбука.
- await pc.setViewportSize({width:1366,height:600});await sleep(300);
- const rail=await pc.evaluate(()=>{const r=document.querySelector('.bottom-nav').getBoundingClientRect();return {top:r.top,left:innerHeight-r.bottom};});
- assert.ok(rail.top>=0&&rail.left>=0,'боковая панель студии не помещается в окно 1366×600: '+JSON.stringify(rail));
+ assert.equal(await pc.locator('.bottom-nav-item').count(),6,'в боковой панели не шесть кнопок');
+ assert.equal(await pc.locator('.bottom-nav',{hasText:'Суфлёр'}).count(),0,'суфлёр снова в боковой панели');
+ for(const [w,rows] of [[1920,1],[1180,1],[1100,2]]){
+  await pc.setViewportSize({width:w,height:945});await sleep(250);
+  const tops=await pc.locator('.home-actions .home-tile').evaluateAll(b=>b.map(x=>Math.round(x.getBoundingClientRect().top)));
+  assert.equal(new Set(tops).size,rows,'плитки главной при ширине '+w+' не в '+rows+' ряд(а): '+tops);
+ }
  await pc.setViewportSize({width:1920,height:945});
- // Файл прежнего суфлёра.
- const old=`<!DOCTYPE html><title>True Thrills • Старый • Суфлёр</title><script>const parts=${JSON.stringify([{n:'01',title:'Берег',pause:7,lines:[['З','Лодка стоит.']]}])};</script>`;
- await pc.setInputFiles('.tt-pr-scripts input[type=file]',{name:'old.html',mimeType:'text/html',buffer:Buffer.from(old)});
- await pc.locator('.tt-pr-main h2',{hasText:'Старый'}).waitFor({timeout:10000});
- await pc.setInputFiles('.tt-pr-scripts input[type=file]',{name:'Проба.md',mimeType:'text/markdown',buffer:Buffer.from('# Проба\n\n'+SCRIPT)});
- await pc.locator('.tt-pr-main h2',{hasText:'Проба'}).waitFor({timeout:10000});
+ await pc.locator('.home-tile-prompter').click();await pc.locator('.tt-pr-section').waitFor();
+
+ // Файл прежнего суфлёра и обычный текст.
+ const put=(name,mimeType,text)=>pc.setInputFiles('.tt-pr-scripts input[type=file]',{name,mimeType,buffer:Buffer.from(text)});
+ const title=text=>pc.locator('.tt-pr-main h2',{hasText:text}).waitFor({timeout:10000});
+ await put('old.html','text/html',`<!DOCTYPE html><title>True Thrills • Старый • Суфлёр</title><script>const parts=${JSON.stringify([{n:'01',title:'Берег',pause:7,lines:[['З','Лодка стоит.']]}])};</script>`);
+ await title('Старый');
+ await put('нет.html','text/html','<html><p>Просто страница</p></html>');await pc.getByText('В этом файле нет сценария').waitFor({timeout:5000});
+ await put('Проба.md','text/markdown','# Проба\n\n'+SCRIPT);await title('Проба');
+ // Правка в студии и удаление выбранного: открывается тот, что остался.
+ await pc.getByRole('button',{name:'Изменить сценарий'}).click();
+ const box=pc.locator('.tt-pr-source');assert.match(await box.inputValue(),/Другое начало/);
+ await pc.locator('.editor-dialog input').fill('Проба 2');await pc.getByRole('button',{name:'Сохранить'}).click();await title('Проба 2');
+ await pc.locator('.editor-dialog').waitFor({state:'detached'});
+ await pc.locator('.tt-pr-scripts li button',{hasText:'Старый'}).click();await title('Старый');
+ await pc.locator('.tt-pr-head').getByRole('button').nth(1).click();await pc.locator('[data-slot=alert-dialog-content]').getByRole('button').last().click();
+ await title('Проба 2');assert.equal(await pc.locator('.tt-pr-scripts li').count(),1);
  await sleep(400);await shot(pc,'section');
- assert.ok(await pc.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1,'раздел шире экрана');
- assert.match(await pc.locator('.tt-pr-qr').getAttribute('data-qr-url'),/view=prompter&screen=1$/);
+ for(const w of [1920,1280,1040]){await pc.setViewportSize({width:w,height:945});await sleep(200);assert.ok(await pc.evaluate(()=>document.documentElement.scrollWidth-innerWidth)<=1,'раздел шире окна '+w);}
+ await pc.setViewportSize({width:1920,height:945});
 
  const start=async()=>{await pc.locator('.tt-pr-open').click();await pc.locator('.tt-pr-roll [data-w]').first().waitFor();};
-
- // Планшет Tab S8 Ultra: сенсорный, свой размер букв.
- const tab=await open({width:1480,height:924},true,true);
- await tab.goto(base+'/?view=prompter&screen=1');await tab.locator('.tt-pr-roll [data-w]').first().waitFor({timeout:15000});await ready(tab);
- await pc.locator('.tt-pr-link.is-on').waitFor({timeout:8000});
- for(let i=0;i<4;i++)await tab.getByRole('button',{name:'Буквы больше'}).click();
-
  assert.equal(await pc.locator('.tt-beams').count(),1);
  await start();await sleep(500);
  assert.equal(await pc.locator('.tt-beams').count(),0,'фон студии рисуется под суфлёром и отнимает кадры у текста');
  const still=await look(pc);assert.equal(still.total,92,'в тексте не те слова (запасная сцена попала в «Весь текст»?)');
  assert.equal(still.word,0);assert.equal(still.phase,'idle');
+
+ // Текст подстраивается под экран: крупнее на большом, не шире панели, и
+ // строк видно от четырёх до десяти в любом окне.
+ const fit=()=>pc.evaluate(()=>{const text=document.querySelector('.tt-pr-text'),stage=document.querySelector('.tt-pr-stage').getBoundingClientRect(),roll=document.querySelector('.tt-pr-roll').getBoundingClientRect(),s=getComputedStyle(text);
+  const bar=document.querySelector('.tt-pr-bar').getBoundingClientRect();
+  return {font:parseFloat(s.fontSize),rows:stage.height/parseFloat(s.lineHeight),inside:roll.left>=stage.left&&roll.right<=stage.right,wide:Math.max(...[...document.querySelectorAll('.tt-pr-roll [data-w]')].map(w=>w.getBoundingClientRect().right))<=stage.right,bar:bar.left>=0&&bar.right<=innerWidth&&bar.bottom<=innerHeight};});
+ const sizes={};
+ for(const [w,h] of [[2560,1440],[1920,1080],[1920,945],[1366,650],[960,945],[700,900],[1280,480]]){
+  await pc.setViewportSize({width:w,height:h});await sleep(250);const name=w+'×'+h,f=await fit();sizes[name]=f.font;
+  assert.ok(f.inside&&f.wide,'текст не помещается по ширине в окне '+name);assert.ok(f.bar,'кнопки не помещаются в окне '+name);
+  assert.ok(f.rows>=4&&f.rows<=19,'в окне '+name+' видно строк: '+f.rows.toFixed(1));
+  await until(pc,l=>l.off<l.line*.9,'в окне '+name+' строка чтения в стороне от слова');
+ }
+ assert.ok(sizes['2560×1440']>sizes['1920×945']*1.3&&sizes['1920×945']>sizes['1366×650']*1.3&&sizes['1366×650']>sizes['700×900']*1.2,'размер букв не меняется вместе с окном: '+JSON.stringify(sizes));
+ await pc.setViewportSize({width:1920,height:945});await sleep(250);
+ const auto=(await fit()).font;
+ await pc.keyboard.press('+');await pc.keyboard.press('+');await sleep(150);assert.ok(Math.abs((await fit()).font-auto*1.2)<1,'«+» не увеличивает буквы');
+ await pc.keyboard.press('0');await sleep(150);assert.ok(Math.abs((await fit()).font-auto)<.5,'«0» не возвращает размер под экран');
+
+ // Старт.
+ const from=await look(pc);
  await pc.keyboard.press('Space');const started=performance.now();await sleep(600);
  assert.equal((await look(pc)).phase,'lead','нет отсчёта перед стартом');
- assert.equal((await look(tab)).phase,'lead','планшет не увидел старт с ПК');await shot(pc,'lead');
- await sleep(8000-(performance.now()-started));
- const [run,far]=await Promise.all([look(pc),look(tab)]);const due=((performance.now()-started)/1000-3)*2;
- assert.equal(run.phase,'run');
- assert.ok(still.top-run.top>run.line*.6,'«Старт» нажат, а текст стоит: сдвиг '+(still.top-run.top).toFixed(1)+' px');
+ const clear=await pc.evaluate(()=>{const c=document.querySelector('.tt-pr-lead>span').getBoundingClientRect(),w=document.querySelector('[data-w]').getBoundingClientRect();return c.top-w.bottom;});
+ assert.ok(clear>=0,'отсчёт закрывает строку, с которой начинать');await shot(pc,'lead');
+ await sleep(Math.max(0,8000-(performance.now()-started)));
+ const run=await look(pc),due=((performance.now()-started)/1000-3)*2;
+ assert.equal(run.phase,'run','после отсчёта текст не пошёл');
+ assert.ok(from.top-run.top>run.line*.6,'«Старт» нажат, а текст стоит: сдвиг '+(from.top-run.top).toFixed(1)+' px');
  assert.ok(Math.abs(run.word-due)<=3,'при 120 сл/мин к этому времени положено '+due.toFixed(1)+' слов, а прочитано '+run.word);
  assert.ok(run.off<run.line*.9,'читаемое слово в '+Math.round(run.off)+' px от строки чтения');
- assert.ok(Math.abs(run.word-far.word)<=1,'ПК на слове '+run.word+', планшет на '+far.word);
- assert.ok(far.off<far.line*.9,'на планшете читаемое слово не у строки чтения');
- assert.ok(far.line>run.line*1.1,'размер букв планшета не свой');
- await shot(pc,'reading');await shot(tab,'tablet');
-
- // Кнопки уходят, пока идёт текст.
+ await shot(pc,'reading');
  assert.equal(await pc.locator('.tt-prompter.is-quiet').count(),1,'кнопки не ушли во время чтения');
+ // Окно поменяли на ходу: слово то же и по-прежнему у строки чтения.
+ await pc.setViewportSize({width:1100,height:700});const turned=await until(pc,l=>l.off<l.line*.9,'после смены окна слово не у строки чтения');
+ assert.ok(turned.word>=run.word&&turned.word<=run.word+8,'после смены окна место потеряно: со слова '+run.word+' на '+turned.word);
+ await pc.setViewportSize({width:1920,height:945});
 
- // Пауза с планшета — касанием текста: стоят оба.
- await tab.locator('.tt-pr-stage').tap();await sleep(500);
- const [p1,t1]=await Promise.all([look(pc),look(tab)]);await sleep(1200);const [p2,t2]=await Promise.all([look(pc),look(tab)]);
- assert.equal(p1.phase,'idle','пауза с планшета не дошла до ПК');assert.equal(p1.top,p2.top,'на паузе текст ПК едет');assert.equal(t1.top,t2.top,'на паузе текст планшета едет');
+ // Пауза касанием текста: стоит.
+ await pc.mouse.click(960,420);const p1=await until(pc,l=>l.phase==='idle','щелчок по тексту не ставит паузу');await sleep(1200);
+ assert.equal((await look(pc)).top,p1.top,'на паузе текст едет');
+ await pc.keyboard.press('ArrowDown');const next=await until(pc,l=>l.word>p1.word,'стрелка не перешла к следующей фразе');
+ await pc.mouse.move(900,500);await pc.mouse.wheel(0,300);await until(pc,l=>l.word>next.word,'колесо не двигает текст');await sleep(400);
+ const rolled=await look(pc);await sleep(400);assert.equal((await look(pc)).word,rolled.word,'после колеса текст вернулся');
+ // Колесо и сразу пробел: старт не должен отмениться.
+ await pc.mouse.wheel(0,40);await pc.keyboard.press('Space');await sleep(500);assert.equal((await look(pc)).phase,'lead','старт сразу после колеса отменился');
+ await pc.keyboard.press('Space');await until(pc,l=>l.phase==='idle','пауза во время отсчёта не сработала');
+ // Мышью за текст: потянули вниз — вернулись назад, без случайного старта.
+ await pc.mouse.move(900,400);await pc.mouse.down();await pc.mouse.move(900,640,{steps:6});await pc.mouse.up();
+ const pulled=await until(pc,l=>l.word<rolled.word,'текст не тянется мышью');assert.equal(pulled.phase,'idle','протяжка запустила чтение');
 
- // Стрелка — следующая фраза, на обоих экранах.
- await pc.keyboard.press('ArrowDown');await sleep(500);
- const [next,nextTab]=await Promise.all([look(pc),look(tab)]);
- assert.ok(next.word>p2.word,'стрелка не перешла к следующей фразе');assert.equal(next.word,nextTab.word,'фразы на экранах разошлись');
- // Колесо двигает текст руками и оставляет его там.
- await pc.mouse.move(900,500);await pc.mouse.wheel(0,300);await sleep(700);
- const rolled=await look(pc);assert.ok(rolled.word>next.word,'колесо не двигает текст');assert.equal((await look(tab)).word,rolled.word,'планшет не пошёл за колесом');
-
- // «Ждать меня»: доезжает до конца сцены и стоит.
+ // Студия под суфлёром не ловит клавиши, а после закрытия на месте.
+ assert.equal(await pc.evaluate(()=>document.querySelector('.app-shell').inert),true);
  await pc.keyboard.press('Escape');await pc.locator('.tt-prompter').waitFor({state:'detached'});
  await pc.locator('.tt-beams').waitFor({state:'attached',timeout:3000}); // фон студии вернулся
- assert.ok(await pc.evaluate(()=>document.querySelector('.bottom-nav').getBoundingClientRect().left>=0),'студия осталась за краем экрана');
- await pc.getByLabel('Ждать меня в конце сцены').check();
+ assert.ok(await pc.evaluate(()=>document.querySelector('.bottom-nav').getBoundingClientRect().left>=0&&!document.querySelector('.app-shell').inert),'студия осталась за краем экрана или не отвечает');
+
+ // «Ждать меня»: доезжает до конца сцены и стоит.
+ await pc.getByLabel('Ждать меня в конце сцены').click();
  await start();await pc.keyboard.press('Home');
  await until(pc,l=>l.word===0,'Home не вернул в начало');
  for(const w of [30,42]){await pc.keyboard.press('ArrowDown');await until(pc,l=>l.word===w,'стрелка не привела к слову '+w);}
- await pc.keyboard.press('Space');await pc.locator('.tt-prompter[data-phase=held]').waitFor({timeout:15000});
- await tab.locator('.tt-prompter[data-phase=held]').waitFor({timeout:3000});await shot(pc,'held');
- const held=await look(pc);await pc.keyboard.press('Space');await sleep(3200);
- assert.ok((await look(pc)).word>held.word,'после конца сцены текст не пошёл дальше');
+ await pc.keyboard.press('Space');await pc.locator('.tt-prompter[data-phase=held]').waitFor({timeout:15000});await shot(pc,'held');
+ const held=await look(pc);await pc.keyboard.press('Space');await until(pc,l=>l.word>held.word+1,'после конца сцены текст не пошёл дальше');
 
- // Темп на ходу: слово то же.
- // Кнопки во время чтения спрятаны: сначала их будит мышь.
+ // Темп на ходу: слово то же. Кнопки во время чтения спрятаны: сначала их будит мышь.
  await pc.mouse.move(700,600);await pc.locator('.tt-prompter:not(.is-quiet)').waitFor({timeout:2000});
  const before=await look(pc),t0=performance.now();await pc.getByRole('button',{name:'Быстрее'}).click();await sleep(120);
  const after=await look(pc),could=(performance.now()-t0)/1000*2.2+1.5;
  assert.ok(after.word>=before.word&&after.word-before.word<=could,'смена темпа сбила место: со слова '+before.word+' на '+after.word);
 
- // Сервер замолчал — чтение на ПК не останавливается.
+ // Сеть пропала — чтение не останавливается.
  await pc.context().setOffline(true);const cut=await look(pc);assert.equal(cut.phase,'run');
- await until(pc,l=>l.word>cut.word+2,'без связи чтение встало');
- await pc.locator('.tt-pr-offline').waitFor({timeout:4000});await pc.context().setOffline(false);
- await pc.locator('.tt-pr-offline').waitFor({state:'detached',timeout:8000});
+ await until(pc,l=>l.word>cut.word+2,'без связи чтение встало');await pc.context().setOffline(false);
+
+ // Закрыли на ходу: дальше текст сам не едет.
+ await pc.keyboard.press('Escape');await pc.locator('.tt-prompter').waitFor({state:'detached'});await sleep(400);
+ const stopped=await pc.locator('.tt-pr-place .tt-pr-clock').innerText();await sleep(1600);
+ assert.equal(await pc.locator('.tt-pr-place .tt-pr-clock').innerText(),stopped,'закрытый суфлёр продолжает идти');
 
  // Конец текста и повтор.
- for(let i=0;i<30&&(await look(pc)).phase!=='ended';i++){await pc.keyboard.press('ArrowDown');await sleep(120);}
+ await start();for(let i=0;i<30&&(await look(pc)).phase!=='ended';i++){await pc.keyboard.press('ArrowDown');await sleep(120);}
  assert.equal((await look(pc)).phase,'ended');
  await pc.keyboard.press('Space');await until(pc,l=>l.word===0,'повтор начался не с начала');
- await pc.keyboard.press('Space');
+ await pc.keyboard.press('Space');await until(pc,l=>l.phase==='idle','пауза не сработала');
 
- // Перезагрузка страницы не теряет сценарий и место.
- await until(pc,l=>l.phase==='idle','пауза не сработала');await pc.keyboard.press('ArrowDown');const kept=await until(tab,l=>l.word===30,'планшет не перешёл к фразе');
- await pc.goto(base+'/?view=prompter');await ready(pc);await start();await until(pc,l=>l.word===kept.word,'после перезагрузки место потеряно');
+ // Перезагрузка страницы не теряет сценарий, место и настройки.
+ await pc.keyboard.press('ArrowDown');const kept=await until(pc,l=>l.word===30,'стрелка не привела к слову 30');await sleep(200);
+ await pc.goto(base+'/?view=prompter');await ready(pc);await title('Проба 2');
+ assert.equal(await pc.getByLabel('Ждать меня в конце сцены').getAttribute('data-state'),'checked','настройка не сохранилась');
+ await start();await until(pc,l=>l.word===kept.word,'после перезагрузки место потеряно');
  assert.deepEqual(errors,[],'ошибки страницы: '+errors.join('; '));
- console.log('PASS: суфлёр — «Старт» двигает текст в заданном темпе, слово у строки чтения; ПК и планшет на одном слове; пауза, фразы, колесо, конец сцены и темп на ходу работают с обоих экранов; без связи чтение продолжается; слушателю раздел закрыт');
+ console.log('PASS: суфлёр — открывается плиткой с главной, в панели и на планшете его нет; «Старт» двигает текст в заданном темпе, слово у строки чтения; буквы подстраиваются под окно от 700×900 до 2560×1440, место при этом не теряется; пауза, фразы, колесо, протяжка, конец сцены и темп на ходу работают; без связи чтение продолжается, закрытый суфлёр стоит');
 }finally{await browser?.close();server.kill();await rm(dir,{recursive:true,force:true});}

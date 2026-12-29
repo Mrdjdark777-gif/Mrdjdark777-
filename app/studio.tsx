@@ -72,8 +72,6 @@ export default function Studio(){
  const [coverUrl,setCoverUrl]=useState('');
  const [discardText,setDiscardText]=useState(false);
  const [data,setData]=useState<Data|null>(null),[error,setError]=useState(''),[view,setView]=useState('home'),[audience,setAudience]=useState(false);
- // Страница открыта вторым экраном суфлёра (планшет по QR-коду).
- const [prompterScreen,setPrompterScreen]=useState(false);
  // Открыт экран чтения: фон студии под ним не рисуем, иначе он отнимает кадры у текста.
  const [prompting,setPrompting]=useState(false);
  const [archiveOpen,setArchiveOpen]=useState(false),[archiveQuery,setArchiveQuery]=useState('');
@@ -188,7 +186,7 @@ export default function Studio(){
  const [splash,setSplash]=useState<'on'|'out'|'off'>('on'),bootAt=useRef(0);
  useEffect(()=>{if(!bootAt.current)bootAt.current=Date.now();if(splash!=='on'||(!data&&!error))return;const timer=setTimeout(()=>{setSplash('out');setTimeout(()=>setSplash('off'),420);},Math.max(0,900-(Date.now()-bootAt.current)));return()=>clearTimeout(timer);},[data,error,splash]);
  // eslint-disable-next-line react-hooks/set-state-in-effect -- Initial server synchronization updates loading/error state; runs once per load. player handshake only.
- useEffect(()=>{load().then(d=>{if(d){setDonationDraft(Object.fromEntries((d.donations??[]).map(x=>[x.kind,x.url])));if(d.legal){setLegalName(d.legal.name);setLegalContact(d.legal.contact);}setLinkDraft(Object.fromEntries((d.links??[]).map(l=>[l.kind,l.url])));const q=new URLSearchParams(location.search);if(q.get('mode')==='listen'){setAudience(true);setView(LISTEN_VIEWS.includes(q.get('view')??'')?q.get('view')!:'home');}else if(d.isOwner&&AUTHOR_VIEWS.includes(q.get('view')||'')){setPrompterScreen(q.get('screen')==='1');setView(q.get('view')!);}else if(!d.isOwner&&!d.needsSetup&&q.get('view')==='prompter')location.replace('/login?to=prompter');else if(!d.isOwner&&!d.needsSetup)setView('home');if(q.has('post')||q.has('broadcast'))void noticeHandler.current(location.href);else if(hasNativeClient())void nativeCall<{id:string;active:boolean;playing:boolean;position:number;duration:number}>('player.state').then(state=>{
+ useEffect(()=>{load().then(d=>{if(d){setDonationDraft(Object.fromEntries((d.donations??[]).map(x=>[x.kind,x.url])));if(d.legal){setLegalName(d.legal.name);setLegalContact(d.legal.contact);}setLinkDraft(Object.fromEntries((d.links??[]).map(l=>[l.kind,l.url])));const q=new URLSearchParams(location.search);if(q.get('mode')==='listen'){setAudience(true);setView(LISTEN_VIEWS.includes(q.get('view')??'')?q.get('view')!:'home');}else if(d.isOwner&&AUTHOR_VIEWS.includes(q.get('view')||''))setView(q.get('view')!);else if(!d.isOwner&&!d.needsSetup)setView('home');if(q.has('post')||q.has('broadcast'))void noticeHandler.current(location.href);else if(hasNativeClient())void nativeCall<{id:string;active:boolean;playing:boolean;position:number;duration:number}>('player.state').then(state=>{
   // Восстановление, а не запуск. Экран пересоздался, а нативный плеер всё это
   // время работал сам: он мог играть, а мог стоять на паузе. Раньше эфир при
   // этом запускался заново, а поставленный на паузу выпуск просто исчезал с
@@ -356,6 +354,10 @@ export default function Studio(){
  <button className="home-tile" onClick={()=>openEditor('video')}>{wide?<LiquidMetalButton viewMode="icon" size={44} interactive={false} icon={<Video size={19} color="#6FE7DE"/>}/>:<Video size={22}/>}<span>{t('home.addVideo')}</span></button>
  <button className="home-tile" onClick={()=>openEditor('story')}>{wide?<LiquidMetalButton viewMode="icon" size={44} interactive={false} icon={<BookOpen size={19} color="#6FE7DE"/>}/>:<BookOpen size={22}/>}<span>{t('home.writeStory')}</span></button>
  <button className="home-tile home-tile-live" onClick={()=>goto('live')}>{wide?<LiquidMetalButton viewMode="icon" size={44} interactive={false} icon={<Radio size={19} color="#6FE7DE"/>}/>:<Radio size={22}/>}<span>{t('home.startLive')}</span></button>
+ {/* Суфлёр — рабочее место за столом, поэтому только на ПК и только здесь: из
+     боковой панели владелец его убрал. Кольцо без живого блика: с ним на
+     главной было бы 13 поверхностей WebGL, а браузер держит 16. Вид тот же. */}
+ {wide&&<button className="home-tile home-tile-prompter" onClick={()=>goto('prompter')}><span className="tt-metal tt-metal-icon" style={{'--tt-metal-size':'44px'} as React.CSSProperties} aria-hidden="true"><span className="tt-metal-fill"/><span className="tt-metal-content"><ScrollText size={19} color="#6FE7DE"/></span></span><span>{t('home.openPrompter')}</span></button>}
  <button className="home-tile" onClick={()=>void share(viewPath('home'),t('share.channel'))}>{wide?<LiquidMetalButton viewMode="icon" size={44} interactive={false} icon={<Share2 size={19} color="#6FE7DE"/>}/>:<Share2 size={22}/>}<span>{t('share.action')}</span></button>
  </div>}
 
@@ -438,7 +440,7 @@ export default function Studio(){
 
  </>}
  </section>{author?<aside className="live-info"><h3>{t('live.infoAuthor')}</h3><p><Mic size={18}/>{t('live.authorTip1')}</p><p><Volume2 size={18}/>{t('live.authorTip2')}</p><p><Headphones size={18}/>{t('live.authorTip3')}</p><div className="pilot-note"><strong>{t('live.pilotTitle')}</strong><p>{t('live.pilotText')}</p><p>{t('live.pilotNoRecord')}</p></div></aside>:null}</div>}
- {view==='prompter'&&author&&<PrompterSection screen={prompterScreen} onReading={setPrompting}/>}
+ {view==='prompter'&&author&&<PrompterSection onReading={setPrompting}/>}
  {(view==='settings'||(view==='home'&&author))&&<div className="settings-grid">
  {/* Вход для автора. Пока владелец был залогинен всегда, ссылка была не
      нужна — и её не было нигде, кроме окна первой настройки. Когда отзыв
@@ -577,10 +579,6 @@ export default function Studio(){
  {id:'home',label:t('nav.home'),className:'bottom-nav-item bottom-nav-home tt-pressable',onClick:()=>{haptic();goto('home');},lamp:false,icon:wide?<LiquidMetalButton viewMode="icon" size={38} interactive={false} icon={<img className="brand-inside-metal" src="/brand/logo.png?v=0.4.1" width="28" height="28" alt=""/>}/>: <img className="nav-brand-mark" src="/brand/logo.png?v=0.4.1" width="30" height="30" alt=""/>},
  {id:'live',label:t('nav.live'),className:'bottom-nav-item bottom-nav-live tt-pressable',onClick:()=>{haptic();goto('live');},icon:wide?<LiquidMetalButton viewMode="icon" size={38} interactive={false} icon={<Radio size={18} color="#6FE7DE"/>}/>: <Radio size={22}/>,badge:liveStatus?<span className="bottom-nav-dot" aria-hidden="true"/>:null},
  {id:'stories',label:t('nav.stories'),className:'bottom-nav-item bottom-nav-stories tt-pressable',onClick:()=>{haptic();goto('stories');},icon:wide?<LiquidMetalButton viewMode="icon" size={38} interactive={false} icon={<BookOpen size={18} color="#6FE7DE"/>}/>: <BookOpen size={22}/>},
- // Кольцо без живого блика: с ним на главной было бы 13 поверхностей WebGL, а
- // браузер держит 16 (tests/sweeps/design-preview.mjs). Вид тот же.
- // Суфлёр — рабочее место за столом: в нижней панели телефона для него нет ни места, ни дела.
- ...(wide?[{id:'prompter',label:t('nav.prompter'),className:'bottom-nav-item bottom-nav-prompter tt-pressable',onClick:()=>{haptic();goto('prompter');},icon:<span className="tt-metal tt-metal-icon" style={{'--tt-metal-size':'38px'} as React.CSSProperties} aria-hidden="true"><span className="tt-metal-fill"/><span className="tt-metal-content"><ScrollText size={18} color="#6FE7DE"/></span></span>}]:[]),
  ...(author?[{id:'settings',label:t('header.settings'),className:'bottom-nav-item bottom-nav-settings tt-pressable',onClick:()=>{haptic();goto('settings');},icon:wide?<LiquidMetalButton viewMode="icon" size={38} interactive={false} icon={<SlidersHorizontal size={18} color="#6FE7DE"/>}/>: <SlidersHorizontal size={22}/>}]:[])
  ]}/> }
  </div>

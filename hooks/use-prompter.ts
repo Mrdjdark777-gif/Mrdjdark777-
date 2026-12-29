@@ -1,110 +1,76 @@
 'use client';
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {api} from '@/lib/client';
+import {api,errorText} from '@/lib/client';
 import {carry,FRESH,LEAD,parseScript,parseState,phraseStep,pick,resumeAt,timeline,timeNow,type PrompterState} from '@/lib/prompter';
 
 export type ScriptRow={id:string;title:string;updatedAt:number};
 export type Script=ScriptRow&{body:string};
 type Cue={state:PrompterState;/** performance.now() в момент команды */base:number};
-type Relay={rev:number;state:PrompterState;from:string;passed:number;others:number};
 
 const KEY='tt-prompter';
-/** Сервер отвечает не позже чем через 20 секунд; дольше — значит, соединение умерло. */
-const POLL_MS=26_000;
-// Имя этого экрана: по нему он узнаёт собственную команду, вернувшуюся с сервера.
-const ME=typeof window==='undefined'?'':Math.random().toString(36).slice(2,12).padEnd(6,'0');
+/** Настройки и место переживают перезапуск программы, но сам текст после него не поедет. */
 function saved():PrompterState{try{return {...parseState(JSON.parse(localStorage.getItem(KEY)??'null')),playing:false,lead:0};}catch{return FRESH;}}
 
 /**
- * Суфлёр на этом экране. Команда сначала срабатывает здесь и только потом
- * уходит на сервер, поэтому чтение не ждёт сеть, а если связь пропала —
- * продолжается; второй экран догонит, когда она вернётся.
+ * Суфлёр автора. Сценарии лежат на сервере, а ход текста целиком здесь:
+ * связь нужна, только чтобы открыть или сохранить сценарий.
  */
 export function usePrompter(){
  const [cue,setCue]=useState<Cue>(()=>({state:saved(),base:0}));
- const [scripts,setScripts]=useState<ScriptRow[]|null>(null),[script,setScript]=useState<Script|null>(null),[missing,setMissing]=useState(false);
- const [others,setOthers]=useState(0),[linked,setLinked]=useState(true);
- const latest=useRef(cue),outbox=useRef<{busy:boolean;next:Cue|null}>({busy:false,next:null});
- const apply=useCallback((c:Cue)=>{latest.current=c;setCue(c);try{localStorage.setItem(KEY,JSON.stringify(c.state));}catch{}},[]);
-
- // Команды уходят по одной: две одновременно могли бы прийти в обратном порядке.
- const post=useCallback(async(c:Cue)=>{
-  const box=outbox.current;box.next=c;if(box.busy)return;
-  box.busy=true;
-  try{while(box.next){const n=box.next;box.next=null;await api('prompter',{action:'state',state:n.state,from:ME,age:(performance.now()-n.base)/1000});}setLinked(true);}
-  catch{setLinked(false);}
-  finally{box.busy=false;}
+ const [scripts,setScripts]=useState<ScriptRow[]|null>(null),[script,setScript]=useState<Script|null>(null),[problem,setProblem]=useState('');
+ const latest=useRef(cue);
+ const send=useCallback((patch:Partial<PrompterState>)=>{
+  const c={state:parseState({...latest.current.state,...patch}),base:performance.now()};
+  latest.current=c;setCue(c);try{localStorage.setItem(KEY,JSON.stringify(c.state));}catch{}
  },[]);
 
- useEffect(()=>{
-  let on=true,call=new AbortController();
-  // Сеть пропала, вернулась или планшет проснулся: висящий запрос уже ничего
-  // не принесёт, а сам об этом не скажет, — начинаем новый.
-  const again=()=>{if(!navigator.onLine)setLinked(false);if(document.visibilityState==='visible')call.abort();};
-  for(const e of ['offline','online'])window.addEventListener(e,again);
-  document.addEventListener('visibilitychange',again);
-  void (async()=>{
-   for(let rev=0,first=true,lost=false;on;){
-    call=new AbortController();const limit=setTimeout(()=>call.abort(),POLL_MS);
-    try{
-     // После обрыва спрашиваем с нуля: ответ придёт сразу, и видно, что связь есть.
-     const r=await api<Relay>(`prompter?since=${lost?0:rev}&from=${ME}`,undefined,{signal:call.signal});
-     if(!on)return;
-     setLinked(true);setOthers(r.others);
-     if(r.rev!==rev){
-      // Команд на сервере ещё не было (он перезапустился): возвращаем ему своё место.
-      if(!r.from){if(latest.current.state.script)void post(latest.current);}
-      else if(first||r.from!==ME)apply({state:parseState(r.state),base:performance.now()-r.passed*1000});
-      rev=r.rev;
-     }
-     first=lost=false;
-    }catch{
-     if(!on)return;
-     lost=true;
-     if(!call.signal.aborted||!navigator.onLine){setLinked(false);await new Promise(done=>setTimeout(done,1000));}
-    }finally{clearTimeout(limit);}
-   }
-  })();
-  return()=>{on=false;for(const e of ['offline','online'])window.removeEventListener(e,again);document.removeEventListener('visibilitychange',again);call.abort();};
- },[apply,post]);
-
  const refresh=useCallback(async()=>{const r=await api<{scripts:ScriptRow[]}>('prompter');setScripts(r.scripts);return r.scripts;},[]);
- useEffect(()=>{let on=true;api<{scripts:ScriptRow[]}>('prompter').then(r=>{if(on)setScripts(r.scripts);}).catch(()=>{});return()=>{on=false;};},[]);
-
- const {script:id,edition,part,wpm,stops}=cue.state;
  useEffect(()=>{
-  if(!id)return;let on=true;
-  api<{script:Script}>('prompter?id='+encodeURIComponent(id)).then(r=>{if(on){setScript(r.script);setMissing(false);}}).catch(()=>{if(on)setMissing(true);});
+  let on=true;
+  api<{scripts:ScriptRow[]}>('prompter').then(r=>{
+   if(!on)return;setScripts(r.scripts);
+   // Выбранный раньше сценарий могли удалить: открываем последний из тех, что есть.
+   if(!r.scripts.some(s=>s.id===latest.current.state.script))send({script:r.scripts[0]?.id??'',part:'all',at:0,lead:0,playing:false});
+  }).catch(e=>{if(on)setProblem(errorText(e));});
   return()=>{on=false;};
- },[id,edition]);
- const current=script?.id===id?script:null;
+ },[send]);
+
+ const {script:id,part,wpm,stops}=cue.state;
+ const listed=!!scripts?.some(s=>s.id===id),loaded=script?.id===id;
+ useEffect(()=>{
+  if(!listed||loaded)return;let on=true;
+  api<{script:Script}>('prompter?id='+encodeURIComponent(id)).then(r=>{if(on){setScript(r.script);setProblem('');}}).catch(e=>{if(on)setProblem(errorText(e));});
+  return()=>{on=false;};
+ },[id,listed,loaded]);
+ const current=loaded?script:null;
  const scenes=useMemo(()=>current?parseScript(current.body):[],[current]);
  const shown=useMemo(()=>pick(scenes,part),[scenes,part]);
  const line=useMemo(()=>timeline(shown,wpm,stops),[shown,wpm,stops]);
 
- const now=useCallback(()=>timeNow(cue.state,cue.base?(performance.now()-cue.base)/1000:0,line),[cue,line]);
- const send=useCallback((patch:Partial<PrompterState>)=>{
-  const c={state:parseState({...latest.current.state,...patch}),base:performance.now()};
-  apply(c);void post(c);
- },[apply,post]);
-
+ // Команды читают последнее состояние, а не то, при котором их создали: колесо и
+ // сразу пробел — две команды подряд, и вторая не должна отменять первую.
+ const now=useCallback(()=>{const c=latest.current;return timeNow(c.state,c.base?(performance.now()-c.base)/1000:0,line);},[line]);
  /** Старт и пауза. После паузы — с начала фразы и с отсчётом, чтобы успеть вернуться к микрофону. */
  const toggle=useCallback(()=>{
   if(!line.words.length)return;const n=now();
   if(n.held)send({at:n.t+.02,lead:0,playing:true});
   else if(n.ended)send({at:0,lead:LEAD,playing:true});
-  else if(cue.state.playing)send({at:n.t,lead:0,playing:false});
+  else if(latest.current.state.playing)send({at:n.t,lead:0,playing:false});
   else send({at:resumeAt(line,n.t),lead:LEAD,playing:true});
- },[cue,line,now,send]);
- const seek=useCallback((t:number)=>{const n=now();send({at:Math.min(line.duration,Math.max(0,t)),lead:n.lead,playing:cue.state.playing&&!n.ended});},[cue,line,now,send]);
+ },[line,now,send]);
+ /** Остановить, не трогая место: суфлёр закрывают. */
+ const pause=useCallback(()=>{if(latest.current.state.playing)send({at:now().t,lead:0,playing:false});},[now,send]);
+ const seek=useCallback((t:number)=>{const n=now();send({at:Math.min(line.duration,Math.max(0,t)),lead:n.lead,playing:latest.current.state.playing&&!n.ended});},[line,now,send]);
  const step=useCallback((by:1|-1)=>seek(phraseStep(line,now().t,by)),[line,now,seek]);
  /** Темп и остановки меняются на ходу: слово остаётся тем же, меняется только время до следующих. */
  const pace=useCallback((patch:{wpm?:number;stops?:number})=>{
-  const n=now(),next=parseState({...cue.state,...patch});
+  const n=now(),next=parseState({...latest.current.state,...patch});
   send({...patch,at:carry(line,timeline(shown,next.wpm,next.stops),n.t),lead:n.lead});
- },[cue,line,now,send,shown]);
+ },[line,now,send,shown]);
  const option=useCallback((patch:{hold?:boolean;notes?:boolean})=>{const n=now();send({...patch,at:n.t,lead:n.lead});},[now,send]);
- const choose=useCallback((s:{id:string;updatedAt:number},p:PrompterState['part']='all')=>send({script:s.id,edition:s.updatedAt,part:p,at:0,lead:0,playing:false}),[send]);
- return {state:cue.state,scripts,script:current,missing,scenes,shown,line,others,linked,now,toggle,seek,step,pace,option,choose,refresh};
+ const choose=useCallback((to:string,p:PrompterState['part']='all')=>send({script:to,part:p,at:0,lead:0,playing:false}),[send]);
+ /** Сохранённый сценарий показываем сразу, не перечитывая с сервера. */
+ const put=useCallback((s:Script,p:PrompterState['part']='all')=>{setScript(s);setScripts(rows=>[{id:s.id,title:s.title,updatedAt:s.updatedAt},...(rows??[]).filter(r=>r.id!==s.id)]);choose(s.id,p);},[choose]);
+ return {state:cue.state,scripts,script:current,problem,scenes,shown,line,now,toggle,pause,seek,step,pace,option,choose,put,refresh};
 }
 export type Prompter=ReturnType<typeof usePrompter>;

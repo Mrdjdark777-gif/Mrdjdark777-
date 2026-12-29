@@ -75,29 +75,32 @@ fails and names the breakage.
 
 ## The author's prompter
 
-The «Суфлёр» section (`/?view=prompter`) belongs to the author only.
+The «Суфлёр» section (`/?view=prompter`) belongs to the author and to the PC.
 
-- **PC:** a seventh item in the studio side panel, shown when `wide`. The
-  phone's bottom bar keeps its six items.
-- **Tablet by the camera:** a touch tablet gets the phone shell, so it opens the
-  prompter by link, not from the bar. The QR code in the section leads to
-  `/?view=prompter&screen=1`: the reading screen opens at once and follows the
-  PC. Without a session the page goes to `/login?to=prompter` and returns to the
-  prompter after sign-in. This adds no sign-in button for listeners.
-- **Reading screen:** `.tt-prompter` in `document.body`, above everything. While
-  it is open the studio is moved off-screen and its animated background is not
-  rendered, because both took frames from the text.
+- **Entrance:** the «Открыть суфлёр» tile among the quick actions of the studio
+  home page, shown when `wide`. It is not in the side panel: the owner moved it
+  from there on 29 December. Its ring has no live highlight, because one more
+  would make 13 WebGL contexts on that page (the design sweep allows 12).
+- **Phone and tablet:** no entrance. A second screen for a tablet by the camera
+  was built and then dropped before release: the owner changed his mind.
+- **Reading screen:** `.tt-prompter` in `document.body`, above everything, in
+  the studio's style. While it is open the studio is moved off-screen and made
+  `inert`, and its animated background is not rendered, because both took frames
+  from the text.
+- **Text size follows the screen:** the font size is a share of the reading panel
+  (`cqw` and `cqh` in `components/studio/prompter.css`), so a bigger monitor,
+  another window size or full screen change it at once. The A− and A+ buttons are
+  a correction in per cent; `0` returns to the automatic size.
 
 How it works:
 - `lib/prompter.ts` — the script format, the time of every word and stop, the
   path of the text. No DOM.
-- `lib/prompter-relay.ts` — the shared position in server memory. A screen keeps
-  one request open (up to 20 s) and gets a command at once.
+- `hooks/use-prompter.ts` — commands and settings. The position is computed from
+  time, not from scrolling, so it survives a change of pace, letters or window.
+  The network is needed only to open or save a script.
 - `app/api/prompter/route.ts` — owner only, reads included: these are texts of
   films that are not out yet. Never put a real script into the repository, its
   tests or fixtures.
-- Both screens compute the place from the same time, so different letter sizes
-  still show the same word.
 
 Checked by `tests/unit/prompter.mjs`, `tests/integration/prompter.mjs` and
 `tests/browser/prompter.mjs`.

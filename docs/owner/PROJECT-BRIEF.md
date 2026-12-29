@@ -84,7 +84,7 @@ localhost:3000.
 | `notifications` | notification subscription, category settings |
 | `community` | listener profile and live comments — switched off (see `docs/legal/LEGAL.md`) |
 | `usage` | anonymous counters for the author |
-| `prompter` | the author's prompter: scripts and the shared position of two screens; owner only, reads included |
+| `prompter` | the author's prompter scripts; owner only, reads included |
 | `health` | liveness check for monitoring |
 
 ### Tables (`db/schema.ts`, 14 migrations in `drizzle/`, 0000–0013)

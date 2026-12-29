@@ -2,9 +2,7 @@
  * Суфлёр на сервере: /api/prompter.
  *
  * Здесь лежат тексты ещё не вышедших фильмов, поэтому главное — что их не
- * видит никто, кроме автора: ни этим маршрутом, ни общим каталогом. И второе —
- * связь двух экранов: команда с ПК доходит до планшета сразу, а не при
- * следующем опросе.
+ * видит никто, кроме автора: ни этим маршрутом, ни общим каталогом.
  */
 import assert from 'node:assert/strict';
 import {build} from 'esbuild';
@@ -35,9 +33,9 @@ try{
  assert.deepEqual((await call('')).scripts.map(s=>[s.id,s.title,'body' in s]),[[id,'Проба',false]]);
  assert.equal((await call('?id='+id)).script.body.includes(SECRET),true);
 
- // Слушатель: ни списка, ни текста, ни места чтения, ни команды.
- for(const q of ['','?id='+id,'?since=0'])assert.equal((await call(q,undefined,false)).status,403,'слушателю открыт /api/prompter'+q);
- for(const d of [{action:'state',state:{}},{action:'save',title:'x',body:'y'},{action:'delete',id}])assert.notEqual((await call('',d,false)).status,200,'слушатель выполнил '+d.action);
+ // Слушатель: ни списка, ни текста, ни правки.
+ for(const q of ['','?id='+id])assert.equal((await call(q,undefined,false)).status,403,'слушателю открыт /api/prompter'+q);
+ for(const d of [{action:'save',title:'x',body:'y'},{action:'delete',id}])assert.notEqual((await call('',d,false)).status,200,'слушатель выполнил '+d.action);
  assert.notEqual((await call('',{action:'delete',id},true,{origin:'https://evil.test'})).status,200,'чужой сайт удалил сценарий от имени автора');
  for(const own of [false,true]){
   const r=await m.library.GET(new Request(origin+'/api/library',{headers:{host:'prompter.test',...(own?{cookie}:{})}}));
@@ -52,30 +50,7 @@ try{
  assert.equal((await call('',{action:'save',title:'Длинно',body:'Слово '.repeat(40000)})).error,'#err.scriptTooLong');
  assert.notEqual((await call('',{action:'save',id:'nope',title:'Нет',body:'Текст'})).status,200);
 
- // Два экрана.
- const start=await call('?since=0&from=tablet01');assert.equal(start.from,'','до первой команды автор команды не указан');
- const waiting=call(`?since=${start.rev}&from=tablet01`),t0=performance.now();
- await new Promise(r=>setTimeout(r,150));
- const sent=await call('',{action:'state',from:'desk0001',age:1,state:{script:id,playing:true,at:12.5,wpm:130}});
- const got=await waiting,took=performance.now()-t0;
- assert.ok(took<1500,'команда шла до второго экрана '+Math.round(took)+' мс');
- assert.equal(got.rev,sent.rev);assert.equal(got.from,'desk0001');assert.equal(got.state.at,12.5);assert.equal(got.state.wpm,130);assert.equal(got.state.playing,true);
- assert.ok(got.passed>=1&&got.passed<2,'задержка отправки не учтена: '+got.passed);
- assert.equal(sent.others,1,'ПК не видит, что планшет на связи');
- // Переподключение: старый запрос оборван, когда новый уже ждёт, — экран на месте.
- const cut=new AbortController(),end=new AbortController();
- const ask=signal=>m.prompter.GET(new Request(origin+`/api/prompter?since=${sent.rev}&from=tablet01`,{headers:{host:'prompter.test',cookie},signal}));
- const first=ask(cut.signal);await new Promise(r=>setTimeout(r,30));const second=ask(end.signal);await new Promise(r=>setTimeout(r,30));
- cut.abort();await first;
- const back=await call('?since=0&from=desk0001');assert.equal(back.others,1,'переподключившийся планшет считается закрытым');
- end.abort();await second;
- // Ушедший экран перестаёт считаться сразу.
- const stop=new AbortController();
- const gone=m.prompter.GET(new Request(origin+`/api/prompter?since=${sent.rev}&from=tablet01`,{headers:{host:'prompter.test',cookie},signal:stop.signal}));
- await new Promise(r=>setTimeout(r,50));stop.abort();await gone;
- assert.equal((await call('',{action:'state',from:'desk0001',state:{script:id}})).others,0,'закрытый планшет всё ещё «на связи»');
-
  assert.equal((await call('',{action:'delete',id})).status,200);
  assert.equal((await call('?id='+id)).status,404);
- console.log('PASS prompter: сценарии и место чтения — только автору, в каталог не попадают; команда доходит до второго экрана сразу; ушедший экран не считается подключённым');
+ console.log('PASS prompter: сценарии — только автору, в общий каталог не попадают; правка и удаление работают; пустой, слишком длинный и чужой запрос отклонены');
 }finally{db?.close();await rm(dir,{recursive:true,force:true});}

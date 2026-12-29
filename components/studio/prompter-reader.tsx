@@ -1,56 +1,61 @@
 'use client';
-import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState} from 'react';
-import {AArrowDown,AArrowUp,FlipHorizontal2,Maximize,Pause,Play,SkipBack,SkipForward,X,Minus,Plus,Loader2} from 'lucide-react';
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type CSSProperties,type ReactNode} from 'react';
+import {AArrowDown,AArrowUp,FlipHorizontal2,Maximize,Pause,Play,SkipBack,SkipForward,X,Minus,Plus} from 'lucide-react';
 import {clock} from '@/lib/client';
 import {isDesktopApp,sendDesktopCommand} from '@/lib/desktop-shell';
 import {BACK_OVERLAY,pushBackLayer} from '@/lib/back-stack';
 import {path,spoken,timeAtY,tokens,yAt,wordAt,WPM_MAX,WPM_MIN,type Knot} from '@/lib/prompter';
 import type {Prompter} from '@/hooks/use-prompter';
 import {useT} from '@/components/i18n-provider';
+// Кольца кнопок — те же, что у иконок студии, но без живого блика: здесь важны кадры текста.
+import '@/components/ui/liquid-metal-button.css';
 
-const FONT_KEY='tt-prompter-screen',FONT_MIN=28,FONT_MAX=120;
+const LOOK_KEY='tt-prompter-look',SCALE_MIN=60,SCALE_MAX=150;
 /** Высота строки чтения: выше середины, чтобы впереди было видно больше, чем позади. */
-const GUIDE=.36,LINE=1.42;
-type Look={font:number;mirror:boolean};
+const GUIDE=.36;
+/** scale — поправка к размеру, который экран подобрал сам, в процентах. */
+type Look={scale:number;mirror:boolean};
+const bounded=(n:number)=>Math.min(SCALE_MAX,Math.max(SCALE_MIN,n));
 function savedLook():Look{
- try{const d=JSON.parse(localStorage.getItem(FONT_KEY)??'null') as Partial<Look>|null;if(d&&typeof d.font==='number')return {font:Math.min(FONT_MAX,Math.max(FONT_MIN,d.font)),mirror:d.mirror===true};}catch{}
- return {font:innerWidth<700?34:58,mirror:false};
+ try{const d=JSON.parse(localStorage.getItem(LOOK_KEY)??'null') as Partial<Look>|null;if(d&&typeof d.scale==='number'&&Number.isFinite(d.scale))return {scale:bounded(d.scale),mirror:d.mirror===true};}catch{}
+ return {scale:100,mirror:false};
 }
 type Phase='idle'|'lead'|'run'|'held'|'ended';
 
-/** Кнопки хода. Одни и те же на экране чтения и на пульте в разделе. */
-export function Transport({p}:{p:Prompter}){
- const {t}=useT(),off=!p.line.words.length;
- return <div className="tt-pr-transport">
-  <button type="button" className="tt-pr-key" onClick={()=>p.step(-1)} disabled={off} aria-label={t('prompter.back')} title={t('prompter.back')}><SkipBack size={20}/></button>
-  <button type="button" className="tt-pr-key tt-pr-play" onClick={p.toggle} disabled={off} aria-label={p.state.playing?t('prompter.pause'):t('prompter.start')} title={p.state.playing?t('prompter.pause'):t('prompter.start')}>{p.state.playing?<Pause size={24}/>:<Play size={24}/>}</button>
-  <button type="button" className="tt-pr-key" onClick={()=>p.step(1)} disabled={off} aria-label={t('prompter.forward')} title={t('prompter.forward')}><SkipForward size={20}/></button>
- </div>;
+function Ring({label,onClick,children,size=46,teal=false,disabled=false,pressed}:{label:string;onClick:()=>void;children:ReactNode;size?:number;teal?:boolean;disabled?:boolean;pressed?:boolean}){
+ return <button type="button" className={'tt-metal tt-metal-icon'+(teal?' tt-metal-teal':'')} style={{'--tt-metal-size':size+'px'} as CSSProperties} onClick={onClick} disabled={disabled} aria-label={label} title={label} aria-pressed={pressed}><span className="tt-metal-fill" aria-hidden="true"/><span className="tt-metal-content">{children}</span></button>;
 }
 export function Elapsed({p}:{p:Prompter}){
  const [at,setAt]=useState(0),{now}=p;
  useEffect(()=>{const tick=()=>setAt(now().t);const first=setTimeout(tick,0),timer=setInterval(tick,250);return()=>{clearTimeout(first);clearInterval(timer);};},[now]);
- return <span className="tt-pr-clock">{clock(at)} / {clock(p.line.duration)}</span>;
+ return <span className="tt-pr-clock"><b>{clock(at)}</b> / {clock(p.line.duration)}</span>;
 }
 
 /**
- * Экран чтения. Место текста считается из общего времени, а не из прокрутки,
- * поэтому монитор и планшет с разным размером букв стоят на одном слове.
+ * Экран чтения. Место текста считается из времени, а не из прокрутки, поэтому
+ * оно не теряется, когда меняются размер букв, окно или темп.
+ *
+ * Размер букв подбирает сам экран: он задан в долях окна (prompter.css,
+ * .tt-pr-text), а кнопки «меньше» и «больше» — поправка к нему в процентах.
  */
 export function PrompterReader({p,onClose}:{p:Prompter;onClose:()=>void}){
  const {t}=useT(),{line,now,toggle,step,seek,shown}=p;
- const stage=useRef<HTMLDivElement|null>(null),roll=useRef<HTMLDivElement|null>(null);
- const knots=useRef<Knot[]>([]),drag=useRef<{y:number;from:number;moved:boolean}|null>(null),hand=useRef<number|null>(null),wheel=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
+ const root=useRef<HTMLDivElement|null>(null),stage=useRef<HTMLDivElement|null>(null),roll=useRef<HTMLDivElement|null>(null),bar=useRef<HTMLSpanElement|null>(null);
+ const knots=useRef<Knot[]>([]),row=useRef(0),place=useRef<()=>void>(()=>{}),drag=useRef<{y:number;from:number;moved:boolean}|null>(null),hand=useRef<number|null>(null),wheel=useRef<ReturnType<typeof setTimeout>|undefined>(undefined);
  const [look,setLook]=useState<Look>(savedLook),[phase,setPhase]=useState<Phase>('idle'),[lead,setLead]=useState(0),[scene,setScene]=useState(0),[quiet,setQuiet]=useState(false);
- const change=(next:Look)=>{setLook(next);try{localStorage.setItem(FONT_KEY,JSON.stringify(next));}catch{}};
- const resize=useCallback((by:number)=>setLook(old=>{const next={...old,font:Math.min(FONT_MAX,Math.max(FONT_MIN,old.font+by))};try{localStorage.setItem(FONT_KEY,JSON.stringify(next));}catch{}return next;}),[]);
+ const change=useCallback((patch:(old:Look)=>Partial<Look>)=>setLook(old=>{const next={...old,...patch(old)};try{localStorage.setItem(LOOK_KEY,JSON.stringify(next));}catch{}return next;}),[]);
+ const resize=useCallback((by:number)=>change(old=>({scale:bounded(old.scale+by)})),[change]);
+ const refit=useCallback(()=>change(()=>({scale:100})),[change]);
 
- // Где какое слово стоит. Перемеряем, когда меняется текст, буквы или окно.
+ // Где какое слово стоит. Перемеряем, когда меняется текст, буквы или окно, и
+ // сразу ставим текст на место: иначе один кадр он стоял бы по старым меркам.
  useLayoutEffect(()=>{
   const box=stage.current,text=roll.current;if(!box||!text)return;
   const measure=()=>{
-   const rows=[...text.querySelectorAll<HTMLElement>('[data-w]')].map(el=>({top:el.offsetTop,height:look.font*LINE}));
+   row.current=parseFloat(getComputedStyle(text).lineHeight)||0;
+   const rows=[...text.querySelectorAll<HTMLElement>('[data-w]')].map(el=>({top:el.offsetTop,height:row.current}));
    knots.current=rows.length===line.words.length?path(line,rows):[];
+   place.current();
   };
   measure();const watch=new ResizeObserver(measure);watch.observe(box);watch.observe(text);
   void document.fonts?.ready.then(measure);
@@ -62,36 +67,48 @@ export function PrompterReader({p,onClose}:{p:Prompter;onClose:()=>void}){
   const words=roll.current?[...roll.current.querySelectorAll<HTMLElement>('[data-w]')]:[],fresh=words.findIndex(w=>!w.classList.contains('is-read'));
   let frame=0,read=fresh<0?words.length:fresh;
   for(const w of words.slice(read))w.classList.remove('is-read');
+  const put=()=>{
+   const box=stage.current,text=roll.current,t=now().t;if(!box||!text)return;
+   // Четверть строки: строка входит чуть ниже метки и уходит чуть выше неё.
+   text.style.transform=`translate3d(0,${(box.clientHeight*GUIDE-(hand.current??yAt(knots.current,t))-row.current/4).toFixed(2)}px,0)`;
+   if(bar.current)bar.current.style.transform=`scaleX(${line.duration?(t/line.duration).toFixed(4):0})`;
+  };
+  place.current=put;
   const draw=()=>{
-   const n=now(),box=stage.current,text=roll.current;
-   if(box&&text){
-    // Четверть строки: строка входит чуть ниже метки и уходит чуть выше неё.
-    const y=hand.current??yAt(knots.current,n.t);
-    text.style.transform=`translate3d(0,${(box.clientHeight*GUIDE-y-look.font*LINE/4).toFixed(2)}px,0)`;
-    const at=line.words.length?(hand.current!==null?wordAt(line,timeAtY(knots.current,hand.current)):wordAt(line,n.t)):0;
-    if(at!==read){
-     for(let i=Math.min(read,at);i<Math.max(read,at);i++)words[i]?.classList.toggle('is-read',i<at);
-     read=at;
-    }
-    setScene(line.words[at]?.scene??0);
+   const n=now();put();
+   const at=line.words.length?(hand.current!==null?wordAt(line,timeAtY(knots.current,hand.current)):wordAt(line,n.t)):0;
+   if(at!==read){
+    for(let i=Math.min(read,at);i<Math.max(read,at);i++)words[i]?.classList.toggle('is-read',i<at);
+    read=at;
    }
+   setScene(line.words[at]?.scene??0);
    setPhase(n.held?'held':n.ended?'ended':!p.state.playing?'idle':n.lead>0?'lead':'run');setLead(Math.ceil(n.lead));
    frame=requestAnimationFrame(draw);
   };
   frame=requestAnimationFrame(draw);return()=>cancelAnimationFrame(frame);
- },[line,now,look,p.state.playing,p.state.notes]);
+ },[line,now,p.state.playing,p.state.notes]);
+
+ /** Текст двигали рукой — место становится настоящим. */
+ const release=useCallback(()=>{clearTimeout(wheel.current);const y=hand.current;if(y===null)return;seek(timeAtY(knots.current,y));hand.current=null;},[seek]);
+ useEffect(()=>()=>clearTimeout(wheel.current),[]);
 
  // Клавиши: пробел и стрелки, а ещё PageUp/PageDown — их шлёт пульт для презентаций.
  useEffect(()=>{
   const key=(e:KeyboardEvent)=>{
    if(e.ctrlKey||e.altKey||e.metaKey)return;
-   const act=({' ':()=>{if(!e.repeat)toggle();},ArrowUp:()=>step(-1),ArrowLeft:()=>step(-1),PageUp:()=>step(-1),ArrowDown:()=>step(1),ArrowRight:()=>step(1),PageDown:()=>step(1),Home:()=>seek(0),'+':()=>resize(4),'=':()=>resize(4),'-':()=>resize(-4),Escape:onClose} as Record<string,()=>void>)[e.key];
-   if(!act)return;e.preventDefault();e.stopPropagation();act();
+   const act=({' ':()=>{if(!e.repeat)toggle();},ArrowUp:()=>step(-1),ArrowLeft:()=>step(-1),PageUp:()=>step(-1),ArrowDown:()=>step(1),ArrowRight:()=>step(1),PageDown:()=>step(1),Home:()=>seek(0),'+':()=>resize(10),'=':()=>resize(10),'-':()=>resize(-10),'0':refit,Escape:onClose} as Record<string,()=>void>)[e.key];
+   if(!act)return;e.preventDefault();e.stopPropagation();release();act();
   };
   window.addEventListener('keydown',key,true);return()=>window.removeEventListener('keydown',key,true);
- },[toggle,step,seek,resize,onClose]);
+ },[toggle,step,seek,resize,refit,release,onClose]);
  useEffect(()=>pushBackLayer(BACK_OVERLAY,()=>{onClose();return true;}),[onClose]);
 
+ // Студия под суфлёром не ловит Tab, а после закрытия курсор возвращается на свою кнопку.
+ useEffect(()=>{
+  const shell=document.querySelector<HTMLElement>('.app-shell'),from=document.activeElement as HTMLElement|null;
+  if(shell)shell.inert=true;root.current?.focus();
+  return()=>{if(shell)shell.inert=false;from?.focus?.();if(document.fullscreenElement)void document.exitFullscreen().catch(()=>{});};
+ },[]);
  // Экран не гаснет, пока открыт суфлёр. Система снимает запрет, когда вкладку прячут.
  useEffect(()=>{
   let lock:WakeLockSentinel|null=null,on=true;
@@ -107,7 +124,6 @@ export function PrompterReader({p,onClose}:{p:Prompter;onClose:()=>void}){
   return()=>{clearTimeout(first);clearTimeout(timer);window.removeEventListener('pointermove',wake);window.removeEventListener('pointerdown',wake);};
  },[phase]);
 
- const release=()=>{const y=hand.current;if(y===null)return;seek(timeAtY(knots.current,y));hand.current=null;};
  const bound=(y:number)=>{const k=knots.current;return k.length?Math.min(k[k.length-1].y,Math.max(k[0].y,y)):0;};
  const full=()=>{if(isDesktopApp()){sendDesktopCommand('fullscreen');return;}if(document.fullscreenElement)void document.exitFullscreen();else void document.documentElement.requestFullscreen?.().catch(()=>{});};
 
@@ -120,31 +136,39 @@ export function PrompterReader({p,onClose}:{p:Prompter;onClose:()=>void}){
    :p.state.notes?<p key={li} className={'tt-pr-line is-'+l.kind}>{l.text.replace(/\*\*/g,'')}</p>:null)}
  </section>),[shown,p.state.notes]);
 
- const waiting=!p.state.script||p.missing,here=shown[scene];
- return <div className={'tt-prompter'+(quiet?' is-quiet':'')} role="dialog" aria-modal="true" aria-label={t('nav.prompter')} data-phase={phase}>
-  <div ref={stage} className="tt-pr-stage" style={{fontSize:look.font,lineHeight:LINE,transform:look.mirror?'scaleX(-1)':undefined}}
-   onPointerDown={e=>{if(e.button!==0)return;e.currentTarget.setPointerCapture(e.pointerId);drag.current={y:e.clientY,from:yAt(knots.current,now().t),moved:false};}}
-   onPointerMove={e=>{const d=drag.current;if(!d)return;if(Math.abs(e.clientY-d.y)>8)d.moved=true;if(d.moved)hand.current=bound(d.from-(e.clientY-d.y));}}
-   onPointerUp={()=>{const d=drag.current;drag.current=null;if(!d)return;if(d.moved)release();else toggle();}}
-   onPointerCancel={()=>{drag.current=null;release();}}
-   onWheel={e=>{hand.current=bound((hand.current??yAt(knots.current,now().t))+e.deltaY);clearTimeout(wheel.current);wheel.current=setTimeout(release,160);}}>
-   <div ref={roll} className="tt-pr-roll">{text}</div>
-   <span className="tt-pr-guide" style={{top:`${GUIDE*100}%`}} aria-hidden="true"/>
-  </div>
-  {waiting?<p className="tt-pr-note">{t(p.missing?'prompter.gone':'prompter.waiting')}</p>:!p.script&&<p className="tt-pr-note"><Loader2 className="spin"/></p>}
-  {phase==='lead'&&<span className="tt-pr-lead" key={lead} aria-live="assertive">{lead}</span>}
-  {(phase==='held'||phase==='ended')&&!waiting&&<p className="tt-pr-stop" role="status">{t(phase==='held'?'prompter.held':'prompter.ended')}</p>}
-  <div className="tt-pr-top"><span>{here?here.n+(here.title?' · '+here.title:''):''}</span>{!p.linked&&<span className="tt-pr-offline" role="status">{t('prompter.offline')}</span>}<Elapsed p={p}/>
-   <button type="button" className="tt-pr-key" onClick={onClose} aria-label={t('prompter.close')} title={t('prompter.close')}><X size={22}/></button></div>
-  <div className="tt-pr-bar">
-   <div className="tt-pr-group"><button type="button" className="tt-pr-key" onClick={()=>p.pace({wpm:p.state.wpm-5})} disabled={p.state.wpm<=WPM_MIN} aria-label={t('prompter.slower')} title={t('prompter.slower')}><Minus size={20}/></button>
-    <span className="tt-pr-value">{t('prompter.wpm',{n:p.state.wpm})}</span>
-    <button type="button" className="tt-pr-key" onClick={()=>p.pace({wpm:p.state.wpm+5})} disabled={p.state.wpm>=WPM_MAX} aria-label={t('prompter.faster')} title={t('prompter.faster')}><Plus size={20}/></button></div>
-   <Transport p={p}/>
-   <div className="tt-pr-group"><button type="button" className="tt-pr-key" onClick={()=>resize(-4)} aria-label={t('prompter.smaller')} title={t('prompter.smaller')}><AArrowDown size={20}/></button>
-    <button type="button" className="tt-pr-key" onClick={()=>resize(4)} aria-label={t('prompter.larger')} title={t('prompter.larger')}><AArrowUp size={20}/></button>
-    <button type="button" className="tt-pr-key" aria-pressed={look.mirror} onClick={()=>change({...look,mirror:!look.mirror})} aria-label={t('prompter.mirror')} title={t('prompter.mirror')}><FlipHorizontal2 size={20}/></button>
-    <button type="button" className="tt-pr-key" onClick={full} aria-label={t('prompter.full')} title={t('prompter.full')}><Maximize size={20}/></button></div>
+ const here=shown[scene],off=!line.words.length;
+ return <div ref={root} tabIndex={-1} className={'tt-prompter'+(quiet?' is-quiet':'')} role="dialog" aria-modal="true" aria-label={t('nav.prompter')} data-phase={phase}>
+  <div className="tt-pr-card">
+   <div className="tt-pr-top">
+    <span className="tt-metal tt-metal-icon tt-pr-mark" style={{'--tt-metal-size':'44px'} as CSSProperties} aria-hidden="true"><span className="tt-metal-fill"/><span className="tt-metal-content"><img src="/brand/logo.png?v=0.4.1" width="38" height="38" alt=""/></span></span>
+    <strong className="tt-pr-title">{here?here.n+(here.title?' · '+here.title:''):''}</strong><Elapsed p={p}/>
+    <Ring label={t('prompter.close')} onClick={onClose} size={42}><X size={19}/></Ring>
+    <span className="tt-pr-progress" aria-hidden="true"><span ref={bar}/></span>
+   </div>
+   <div ref={stage} className="tt-pr-stage" style={{'--tt-pr-scale':look.scale/100,transform:look.mirror?'scaleX(-1)':undefined} as CSSProperties}
+    onPointerDown={e=>{if(e.button!==0)return;e.currentTarget.setPointerCapture(e.pointerId);drag.current={y:e.clientY,from:yAt(knots.current,now().t),moved:false};}}
+    onPointerMove={e=>{const d=drag.current;if(!d)return;if(Math.abs(e.clientY-d.y)>8)d.moved=true;if(d.moved)hand.current=bound(d.from-(e.clientY-d.y));}}
+    onPointerUp={()=>{const d=drag.current;drag.current=null;if(!d)return;if(d.moved)release();else toggle();}}
+    onPointerCancel={()=>{drag.current=null;release();}}
+    onWheel={e=>{hand.current=bound((hand.current??yAt(knots.current,now().t))+e.deltaY);clearTimeout(wheel.current);wheel.current=setTimeout(release,160);}}>
+    <div className="tt-pr-text"><div ref={roll} className="tt-pr-roll">{text}</div>
+     <span className="tt-pr-guide" style={{top:`${GUIDE*100}%`}} aria-hidden="true"/></div>
+   </div>
+   {phase==='lead'&&<div className="tt-pr-lead" aria-live="assertive"><span key={lead}>{lead}</span></div>}
+   {(phase==='held'||phase==='ended')&&<p className="tt-pr-stop" role="status">{t(phase==='held'?'prompter.held':'prompter.ended')}</p>}
+   <div className="tt-pr-bar">
+    <div className="tt-pr-group"><Ring label={t('prompter.slower')} onClick={()=>p.pace({wpm:p.state.wpm-5})} disabled={p.state.wpm<=WPM_MIN}><Minus size={19}/></Ring>
+     <span className="tt-pr-value">{t('prompter.wpm',{n:p.state.wpm})}</span>
+     <Ring label={t('prompter.faster')} onClick={()=>p.pace({wpm:p.state.wpm+5})} disabled={p.state.wpm>=WPM_MAX}><Plus size={19}/></Ring></div>
+    <div className="tt-pr-group"><Ring label={t('prompter.back')} onClick={()=>step(-1)} disabled={off}><SkipBack size={19}/></Ring>
+     <Ring label={p.state.playing?t('prompter.pause'):t('prompter.start')} onClick={toggle} disabled={off} size={64} teal>{p.state.playing?<Pause size={26}/>:<Play size={26}/>}</Ring>
+     <Ring label={t('prompter.forward')} onClick={()=>step(1)} disabled={off}><SkipForward size={19}/></Ring></div>
+    <div className="tt-pr-group"><Ring label={t('prompter.smaller')} onClick={()=>resize(-10)} disabled={look.scale<=SCALE_MIN}><AArrowDown size={20}/></Ring>
+     <button type="button" className="tt-pr-value tt-pr-fit" onClick={refit} title={t('prompter.fit')} aria-label={t('prompter.fit')}>{look.scale}%</button>
+     <Ring label={t('prompter.larger')} onClick={()=>resize(10)} disabled={look.scale>=SCALE_MAX}><AArrowUp size={20}/></Ring></div>
+    <div className="tt-pr-group"><Ring label={t('prompter.mirror')} onClick={()=>change(old=>({mirror:!old.mirror}))} pressed={look.mirror}><FlipHorizontal2 size={19}/></Ring>
+     <Ring label={t('prompter.full')} onClick={full}><Maximize size={19}/></Ring></div>
+   </div>
   </div>
  </div>;
 }

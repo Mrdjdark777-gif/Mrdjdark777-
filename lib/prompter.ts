@@ -3,9 +3,9 @@
  *
  * Прежний суфлёр (отдельный HTML-файл) двигал текст с одной скоростью на весь
  * сценарий и не знал про паузы, а «Старт» запускал только таймер. Здесь у
- * каждого слова и у каждой остановки есть своё время, поэтому:
- * - текст идёт ровно и стоит там, где в сценарии стоит пауза;
- * - ПК и планшет показывают одно и то же место: им хватает общего времени.
+ * каждого слова и у каждой остановки есть своё время, поэтому текст идёт
+ * ровно, стоит там, где в сценарии стоит пауза, и не теряет место, когда
+ * меняются темп, размер букв или окно.
  *
  * Запись сценария — обычный текст:
  *   ## 01 · Название сцены (7 с)      сцена; в скобках — секунды без речи
@@ -204,21 +204,20 @@ export function carry(from:Timeline,to:Timeline,t:number){
  return b>a?c+(d-c)*Math.min(1,(t-a)/(b-a)):c;
 }
 
-/** Общее состояние суфлёра: его ведёт сервер, а показывают ПК и планшет. */
-export type PrompterState={script:string;/** правка сценария: сменилась — второй экран перечитывает текст */edition:number;part:Part;playing:boolean;/** секунда текста в момент команды */at:number;/** отсчёт перед стартом, с */lead:number;wpm:number;stops:number;/** ждать меня в конце сцены */hold:boolean;notes:boolean};
+/** Состояние суфлёра: последняя команда и настройки чтения. */
+export type PrompterState={script:string;part:Part;playing:boolean;/** секунда текста в момент команды */at:number;/** отсчёт перед стартом, с */lead:number;wpm:number;stops:number;/** ждать меня в конце сцены */hold:boolean;notes:boolean};
 export const WPM_MIN=80,WPM_MAX=200,STOPS=[.6,1,1.6] as const,LEAD=3;
-export const FRESH:PrompterState={script:'',edition:0,part:'all',playing:false,at:0,lead:0,wpm:120,stops:1,hold:false,notes:false};
-/** Чужие и испорченные значения не проходят: состояние приходит по сети и из памяти браузера. */
+export const FRESH:PrompterState={script:'',part:'all',playing:false,at:0,lead:0,wpm:120,stops:1,hold:false,notes:false};
+/** Чужие и испорченные значения не проходят: состояние приходит из памяти браузера. */
 export function parseState(v:unknown):PrompterState{
  const d=(v&&typeof v==='object'?v:{}) as Record<string,unknown>;
  const num=(x:unknown,min:number,max:number,def:number)=>typeof x==='number'&&Number.isFinite(x)?Math.min(max,Math.max(min,x)):def;
- return {script:typeof d.script==='string'?d.script.slice(0,64):'',edition:num(d.edition,0,Number.MAX_SAFE_INTEGER,0),part:isPart(d.part)?d.part:'all',playing:d.playing===true,at:num(d.at,0,86400,0),lead:num(d.lead,0,10,0),
+ return {script:typeof d.script==='string'?d.script.slice(0,64):'',part:isPart(d.part)?d.part:'all',playing:d.playing===true,at:num(d.at,0,86400,0),lead:num(d.lead,0,10,0),
   wpm:Math.round(num(d.wpm,WPM_MIN,WPM_MAX,120)),stops:(STOPS as readonly unknown[]).includes(d.stops)?d.stops as number:1,hold:d.hold===true,notes:d.notes===true};
 }
 /**
  * Где текст сейчас. passed — сколько секунд прошло с команды. Конец сцены в
- * режиме «ждать меня» — такая же граница, как конец текста: оба экрана
- * останавливаются на ней сами, без отдельной команды по сети.
+ * режиме «ждать меня» — такая же граница, как конец текста.
  */
 export function timeNow(s:PrompterState,passed:number,line:Timeline){
  if(!s.playing)return {t:Math.min(s.at,line.duration),lead:0,held:false,ended:s.at>=line.duration&&line.duration>0};
