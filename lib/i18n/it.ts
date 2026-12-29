@@ -705,7 +705,10 @@ export const it: Record<keyof typeof ru, string> = {
   "community.errOffline": "Servizio temporaneamente non disponibile.",
 
   // Pagine legali e titolare dei dati.
-  "legal.updated": "Ultima modifica",
+  "legal.back": "Indietro",
+  "legal.language": "Lingua",
+  "legal.tabPrivacy": "Privacy",
+  "legal.tabRules": "Termini",
   "legal.draft": "Il documento non è ancora completo: mancano il titolare dei dati e l’indirizzo di contatto. Fino ad allora non è in vigore e la community resta spenta.",
   "legal.privacy": "Informativa sulla privacy",
   "legal.rules": "Regole e condizioni",

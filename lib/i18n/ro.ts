@@ -653,7 +653,10 @@ export const ro: Record<keyof typeof ru, string> = {
   "community.errOffline": "Serviciu temporar indisponibil.",
 
   // Pagini legale și responsabilul de date.
-  "legal.updated": "Ultima modificare",
+  "legal.back": "Înapoi",
+  "legal.language": "Limba",
+  "legal.tabPrivacy": "Confidențialitate",
+  "legal.tabRules": "Reguli",
   "legal.draft": "Documentul nu este încă completat: lipsesc responsabilul de date și adresa de contact. Până atunci nu este în vigoare, iar comunitatea rămâne oprită.",
   "legal.privacy": "Politica de confidențialitate",
   "legal.rules": "Reguli și condiții",

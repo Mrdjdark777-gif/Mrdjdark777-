@@ -1,11 +1,37 @@
 /* Читают такие страницы редко и по делу: длинная строка, крупный текст,
    никакого оформления сверх необходимого. */
-.legal-page{max-width:720px;margin:0 auto;padding:24px 18px 64px;color:#e8eeec;font-size:16px;line-height:1.65}
-.legal-nav{display:flex;flex-wrap:wrap;gap:16px;margin-bottom:22px;font-size:14px}
-.legal-nav a{color:#6FE7DE;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
-.legal-page h1{font-size:27px;line-height:1.2;margin:0 0 6px}
+/* Колонка 684 px по середине; поля отдельно, чтобы верхняя строка ложилась от
+   края до края, а не плашкой посреди широкого экрана. */
+.legal-page{--side-l:max(18px,env(safe-area-inset-left),50vw - 342px);--side-r:max(18px,env(safe-area-inset-right),50vw - 342px);
+ padding:0 var(--side-r) calc(64px + env(safe-area-inset-bottom)) var(--side-l);color:#e8eeec;font-size:16px;line-height:1.65}
+/* Строка с «Назад» и языком держится сверху: документ длинный, а выйти или
+   сменить язык хотят с любого места. Отступ под полоску состояния телефона
+   обязателен — приложение рисует страницу и под ней. */
+.legal-nav{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 calc(-1*var(--side-r)) 0 calc(-1*var(--side-l));
+ padding:calc(22px + env(safe-area-inset-top)) var(--side-r) 10px var(--side-l);background:var(--background)}
+.legal-back,.legal-lang-button{display:inline-flex;align-items:center;gap:8px;min-height:48px;border:1px solid #33423f;border-radius:999px;
+ background:#1b2326;color:#eef3f2;font-size:15px;font-weight:600;line-height:1.2;text-decoration:none;cursor:pointer}
+.legal-back{padding:0 18px 0 11px;gap:4px}
+.legal-lang{position:relative}
+.legal-lang-button{padding:0 13px 0 14px;text-align:left}
+.legal-lang-button svg{flex:none;color:#6FE7DE}
+.legal-lang-button small{color:#a9b8b5;font-size:inherit;font-weight:500}
+.legal-lang-button[aria-expanded=true]{border-color:#6FE7DE}
+.legal-lang-button[aria-expanded=true] svg:last-child{transform:rotate(180deg)}
+.legal-page .legal-lang-list{position:absolute;right:0;top:calc(100% + 8px);min-width:100%;margin:0;padding:6px;list-style:none;
+ border:1px solid #33423f;border-radius:18px;background:#1b2326;box-shadow:0 18px 44px rgba(0,0,0,.55)}
+.legal-lang-list li{margin:0}
+.legal-lang-list a{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:48px;padding:0 14px;border-radius:12px;
+ color:#eef3f2;font-size:16px;text-decoration:none}
+.legal-lang-list a[aria-current]{background:#123330;color:#8FEFE8;font-weight:600}
+.legal-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:8px 0 26px;padding:4px;border:1px solid #2c3a38;border-radius:16px;background:#161d20}
+.legal-tabs a{display:flex;align-items:center;justify-content:center;min-height:48px;padding:4px 8px;border-radius:12px;
+ color:#b9c6c3;font-size:15px;font-weight:600;line-height:1.2;text-align:center;text-decoration:none}
+.legal-tabs a[aria-current]{background:#6FE7DE;color:#08201E}
+.legal-nav :is(a,button):focus-visible,.legal-tabs a:focus-visible{outline:2px solid #6FE7DE;outline-offset:2px}
+@media(hover:hover){.legal-back:hover,.legal-lang-button:hover{border-color:#6FE7DE}.legal-lang-list a:not([aria-current]):hover{background:#243033}.legal-tabs a:not([aria-current]):hover{color:#eef3f2}}
+.legal-page h1{font-size:27px;line-height:1.2;margin:0 0 16px}
 .legal-page h2{font-size:19px;line-height:1.3;margin:30px 0 8px}
-.legal-updated{margin:0 0 18px;color:#9fb0ac;font-size:13px}
 .legal-draft{margin:0 0 18px;padding:12px 14px;border:1px solid #e0b96a;border-radius:12px;background:#2a2412;color:#f0dcae}
 .legal-intro{margin:0 0 6px}
 .legal-page p{margin:0 0 12px;overflow-wrap:anywhere}

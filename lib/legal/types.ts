@@ -12,7 +12,7 @@
  */
 export type LegalSection={heading:string;paragraphs?:string[];bullets?:string[]};
 export type LegalDoc={title:string;intro:string;sections:LegalSection[]};
-export type LegalPack={updated:string;privacy:LegalDoc;rules:LegalDoc};
+export type LegalPack={privacy:LegalDoc;rules:LegalDoc};
 
 /** Кем заполняется документ. Пустые значения — законный повод его не публиковать. */
 export type LegalParty={controller:string;contact:string;site:string};

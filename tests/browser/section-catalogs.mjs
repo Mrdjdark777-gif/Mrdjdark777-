@@ -104,7 +104,7 @@ try{
       stack:title.bottom<=note.top+1&&note.bottom<=act.top+1,shareApart:act.right<=sh.left+1&&sh.right<=b.right+1,
       button:c.querySelector('.text-button').textContent.replace(/\d+:\d+/,'').trim(),
       tag:[...c.querySelector('.post-meta').childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim(),
-      date:c.querySelector('.post-meta span')?.textContent};});
+      extra:c.querySelector('.post-meta span')?.textContent};});
     const lastBtn=[...document.querySelectorAll('.post-card .text-button')].pop()?.getBoundingClientRect();
     const res={W:innerWidth,scroll:document.documentElement.scrollWidth,...head,
      title:q('.voice-title')?.textContent,kickFont:q('.voice-kicker')&&parseFloat(getComputedStyle(q('.voice-kicker')).fontSize),size:q('.voice-title')&&getComputedStyle(q('.voice-title')).fontSize,
@@ -163,7 +163,7 @@ try{
     if(!c.stack)problems.push(at+'название, описание и кнопка наезжают друг на друга');
     if(!c.shareApart)problems.push(at+'кнопка «Поделиться» наезжает на «'+c.button+'»');
     if(c.button!==s.button)problems.push(at+'кнопка карточки «'+c.button+'» вместо «'+s.button+'»');
-    if(!/^\d{2}\.\d{2}\.\d{4}$/.test(c.date||''))problems.push(at+'дата в карточке «'+c.date+'»');
+    if(c.extra)problems.push(at+'в подписи карточки кроме типа ещё «'+c.extra+'»');
    }
    if(s.view==='stories'&&v.cards.some(c=>c.tag!=='ИСТОРИЯ'))problems.push(at+'тип в карточке истории не «ИСТОРИЯ»');
    if(s.view==='videos'&&v.cards.some(c=>c.tag!=='ВИДЕО'))problems.push(at+'тип в карточке видео не «ВИДЕО»');

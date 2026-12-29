@@ -83,6 +83,17 @@ Set-ExecutionPolicy -Scope Process Bypass -Force; $f=$null; foreach($r in 'D:\',
 
 ## Current state
 
+- 29 December: listeners do not see the publication date anywhere; the order
+  still follows it, and the author sees it on the cards in the studio. Check:
+  `tests/browser/surfaces.mjs`.
+- 29 December: the privacy policy and the rules on the phone. «Назад» returns to
+  the screen the reader came from (settings, not home): the studio writes the
+  current section into the address before leaving (`keepPlace` in
+  `app/studio.tsx`). The header has a language button and two tabs, keeps clear
+  of the phone status bar and stays on screen while scrolling. The date of the
+  last change is gone, see `docs/legal/LEGAL.md`. The rules now have an English
+  text too: both documents exist in all five languages. Needs a server update only,
+  no new APK. Check: `tests/browser/legal-pages.mjs`.
 - 29 December: the author's prompter («Суфлёр») is part of the studio on the PC
   (pull request #28). The owner chose: an even pace that stops at the pauses,
   letters that fit the screen by themselves, the studio's look, and the entrance

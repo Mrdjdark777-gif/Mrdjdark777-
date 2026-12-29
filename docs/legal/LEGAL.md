@@ -13,19 +13,31 @@ what the owner has to fill in, and what switching on the community means.
 
 | What | Where |
 |---|---|
-| Privacy policy | `/privacy`, four languages by the phone language; English only at `/privacy?lang=en` (`lib/legal/en.ts`, for Galaxy Store) |
-| Rules and terms | `/rules`, four languages |
-| Document text | `lib/legal/{ru,uk,ro,it}.ts` |
+| Privacy policy | `/privacy`, five languages: Russian, Ukrainian, Romanian and Italian by the phone language, English by `?lang=en` or the "Language" button |
+| Rules and terms | `/rules`, the same five languages (English since 29 December 2026) |
+| Document text | `lib/legal/{ru,uk,ro,it,en}.ts` |
 | Links for listeners | site footer and the settings screen in the app |
 | Links for the author | the "Data controller" panel in the studio |
 
-The document language is the phone's language, as everywhere in the app.
-`tests/guards/legal-docs.mjs` makes sure the four translations do not drift
+The document language is the phone's language, as everywhere in the app; the
+"Language" button at the top of the page changes it for these two documents
+only.
+`tests/guards/legal-docs.mjs` makes sure the five translations do not drift
 apart in structure: the same sections, the same number of items, the same
 placeholders. A paragraph lost in translation is a different promise to a
 different person, and nobody catches that by eye. The same guard checks that
 the number of backup copies the policy promises matches what the server
 keeps (`server/backup-service.sh`).
+
+## No date on the page
+
+On 29 December 2026 the owner asked to take the date of the last change off
+both pages, and the sentences that pointed to it were removed from all five
+texts. GDPR Article 13 does not list such a date among the required
+information. The promise to announce significant changes in the service in
+advance stays. The history of the texts is in git: the last edition of the
+content is 13 December 2026. `tests/guards/legal-docs.mjs` fails if a text
+refers to a date again.
 
 ## Edition of 14 October 2026, updated 12 December 2026
 

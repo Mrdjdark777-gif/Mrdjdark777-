@@ -96,7 +96,7 @@ manifest.
 
 ### The policy and rules live in the app itself
 
-`/privacy` and `/rules`, four languages, text in `lib/legal/`; the privacy policy also has an English translation at `/privacy?lang=en`, which the phone language never selects. The author fills
+`/privacy` and `/rules`, five languages, text in `lib/legal/`; English opens by `?lang=en` or the "Language" button, the phone language never selects it. The author fills
 in the data controller and the contact address in the studio (done on
 11 December 2026); while they are empty, the pages say honestly that the
 document is not filled in. The legal overview and how to switch on the
