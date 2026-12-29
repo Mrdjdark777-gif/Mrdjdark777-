@@ -25,7 +25,7 @@ export function privacyLanguage(param: string | string[] | undefined, phone: Loc
   return isLocale(wanted) ? wanted : phone;
 }
 export function privacyDoc(language: PrivacyLanguage) {
-  return language === 'en' ? {updated: en.updated, doc: en.privacy} : {updated: legalPack(language).updated, doc: legalPack(language).privacy};
+  return language === 'en' ? en.privacy : legalPack(language).privacy;
 }
 export {en as englishPrivacy};
 

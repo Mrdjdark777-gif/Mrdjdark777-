@@ -10,7 +10,6 @@ import type {LegalPack} from './types';
  * Устройство на четырёх языках одинаковое — сторожит tests/guards/legal-docs.mjs.
  */
 export const ro: LegalPack = {
-  "updated": "2026-12-13",
   "privacy": {
     "title": "Politica de confidențialitate",
     "intro": "Această politică explică ce date cu caracter personal sunt prelucrate atunci când folosiți site-ul {site} și aplicația True Thrills pentru Android și Windows (denumite în continuare „serviciul”), în ce scop, cât timp sunt păstrate și ce drepturi aveți. Documentul este întocmit conform Regulamentului general privind protecția datelor (GDPR) și legilor privind protecția datelor din țările în care funcționează serviciul.",
@@ -151,7 +150,7 @@ export const ro: LegalPack = {
       {
         "heading": "15. Modificări ale politicii",
         "paragraphs": [
-          "Putem actualiza această politică atunci când se schimbă serviciul sau legea. Data ultimei modificări este indicată în partea de sus a paginii. Despre modificările esențiale vă vom anunța din timp în serviciu."
+          "Putem actualiza această politică atunci când se schimbă serviciul sau legea. Despre modificările esențiale vă vom anunța din timp în serviciu."
         ]
       }
     ]
@@ -252,7 +251,7 @@ export const ro: LegalPack = {
       {
         "heading": "13. Modificarea condițiilor",
         "paragraphs": [
-          "Operatorul poate modifica aceste condiții. Data ultimei modificări este indicată în partea de sus a paginii. Despre modificările esențiale vă vom anunța din timp în serviciu. Continuând să folosiți serviciul după intrarea în vigoare a modificărilor, sunteți de acord cu noua versiune."
+          "Operatorul poate modifica aceste condiții. Despre modificările esențiale vă vom anunța din timp în serviciu. Continuând să folosiți serviciul după intrarea în vigoare a modificărilor, sunteți de acord cu noua versiune."
         ]
       },
       {

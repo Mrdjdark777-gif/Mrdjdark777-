@@ -26,6 +26,7 @@ const shape=doc=>({
 });
 const marks=doc=>[...JSON.stringify(doc).matchAll(/\{(controller|contact|site)\}/g)].map(m=>m[1]).sort().join(',');
 
+const NO_DATE=/вверху страницы|вгорі сторінки|partea de sus a paginii|cima alla pagina|top of the page/i;
 const base=legalPack('ru');
 for(const locale of LOCALES){
  const pack=legalPack(locale);
@@ -40,8 +41,9 @@ for(const locale of LOCALES){
     assert.ok(line.trim().length>10,`${locale}: слишком короткая строка в «${section.heading}»: ${line}`);
   }
  }
- assert.equal(pack.updated,base.updated,`${locale}: дата изменения разошлась с русской`);
- assert.match(pack.updated,/^\d{4}-\d{2}-\d{2}$/,`${locale}: дата изменения не в виде ГГГГ-ММ-ДД`);
+ // Даты изменения на страницах нет (владелец, 29 декабря), и документ не
+ // должен отсылать к ней: обещание показать то, чего нет, — ложь.
+ assert.doesNotMatch(JSON.stringify(pack),NO_DATE,`${locale}: документ отсылает к дате изменения, которой на странице нет`);
 }
 
 // Подстановки заполняются, а незаполненные остаются видимыми: лучше заметная
@@ -72,13 +74,13 @@ for(const locale of LOCALES){
 }
 // Английская политика (12 декабря, для Galaxy Store) — перевод той же
 // политики, а не отдельный текст: те же разделы и пункты, те же подстановки,
-// та же дата, те же обязательные получатели и основания. Правил на английском
+// те же обязательные получатели и основания. Правил на английском
 // нет, и английский открывается только явно — по ?lang=en.
 {
  const en=englishPrivacy.privacy,ruPrivacy=base.privacy;
  assert.deepEqual(shape(en),shape(ruPrivacy),'en: политика расходится по устройству с русской');
  assert.equal(marks(en),marks(ruPrivacy),'en: политика расходится по подстановкам');
- assert.equal(englishPrivacy.updated,base.updated,'en: дата изменения разошлась с русской');
+ assert.doesNotMatch(JSON.stringify(en),NO_DATE,'en: документ отсылает к дате изменения, которой на странице нет');
  assert.deepEqual(en.sections.map(s=>s.heading.split('.')[0]),ruPrivacy.sections.map(s=>s.heading.split('.')[0]),'en: нумерация разделов разошлась с русской');
  assert.ok(en.title.trim().length>3&&en.intro.trim().length>40,'en: нет заголовка или вступления');
  for(const section of en.sections)for(const line of [...(section.paragraphs??[]),...(section.bullets??[])])
@@ -94,8 +96,8 @@ for(const locale of LOCALES){
  assert.equal(privacyLanguage('it','ru'),'it','с английской страницы можно вернуться на любой из четырёх языков');
  assert.equal(privacyLanguage(undefined,'uk'),'uk','без ?lang= — язык телефона, как раньше');
  assert.equal(privacyLanguage('de','ro'),'ro','неизвестный язык не ломает страницу');
- assert.equal(privacyDoc('en').doc,en,'по английскому языку показывается не английская политика');
- assert.equal(privacyDoc('ru').doc,ruPrivacy,'по русскому языку показывается не русская политика');
+ assert.equal(privacyDoc('en'),en,'по английскому языку показывается не английская политика');
+ assert.equal(privacyDoc('ru'),ruPrivacy,'по русскому языку показывается не русская политика');
 }
 console.log('PASS: политика и правила совпадают по устройству на всех четырёх языках; незаполненные подстановки остаются видимыми, а документ без ответственного и адреса не считается действующим');
 

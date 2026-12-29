@@ -10,7 +10,6 @@ import type {LegalPack} from './types';
  * Устройство на четырёх языках одинаковое — сторожит tests/guards/legal-docs.mjs.
  */
 export const it: LegalPack = {
-  "updated": "2026-12-13",
   "privacy": {
     "title": "Informativa sulla privacy",
     "intro": "Questa informativa spiega quali dati personali vengono trattati quando usi il sito {site} e l’app True Thrills per Android e Windows (di seguito, il «servizio»), per quali finalità, per quanto tempo vengono conservati e quali diritti hai. Il documento è redatto secondo il Regolamento generale sulla protezione dei dati (GDPR) e le leggi sulla protezione dei dati dei paesi in cui opera il servizio.",
@@ -151,7 +150,7 @@ export const it: LegalPack = {
       {
         "heading": "15. Modifiche all’informativa",
         "paragraphs": [
-          "Possiamo aggiornare questa informativa quando cambiano il servizio o la legge. La data dell’ultima modifica è indicata in cima alla pagina. Delle modifiche sostanziali ti informeremo in anticipo nel servizio."
+          "Possiamo aggiornare questa informativa quando cambiano il servizio o la legge. Delle modifiche sostanziali ti informeremo in anticipo nel servizio."
         ]
       }
     ]
@@ -252,7 +251,7 @@ export const it: LegalPack = {
       {
         "heading": "13. Modifiche dei termini",
         "paragraphs": [
-          "Il gestore può modificare questi termini. La data dell’ultima modifica è indicata in cima alla pagina. Delle modifiche sostanziali ti informeremo in anticipo nel servizio. Continuando a usare il servizio dopo l’entrata in vigore delle modifiche, accetti la nuova versione."
+          "Il gestore può modificare questi termini. Delle modifiche sostanziali ti informeremo in anticipo nel servizio. Continuando a usare il servizio dopo l’entrata in vigore delle modifiche, accetti la nuova versione."
         ]
       },
       {

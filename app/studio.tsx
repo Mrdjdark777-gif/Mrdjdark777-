@@ -272,6 +272,9 @@ export default function Studio(){
  // «Всё начинается с голоса.» — последние два слова во всех четырёх языках
  // и есть смысловой акцент, их и подсвечиваем.
  const accent=(text:string)=>{const words=text.split(' ');if(words.length<3)return text;return <>{words.slice(0,-2).join(' ')+' '}<span className="accent">{words.slice(-2).join(' ')}</span></>;};
+ // Перед уходом на политику или правила раздел записывается в адрес: и стрелка
+ // на той странице, и системная «Назад» возвращают сюда, а не на главную.
+ const keepPlace=()=>{const q=new URLSearchParams(location.search);q.delete('post');q.delete('broadcast');if(author)q.delete('mode');else q.set('mode','listen');q.set('view',view);history.replaceState(history.state,'','/?'+q);};
  const goto=(v:string)=>{setView(RETIRED_VIEWS[v]??v);setFilter('published');setQuery('');setPlayerExpanded(false);};
  const listKind=view==='podcasts'?'podcast':view==='videos'?'video':'story';
  const searchKey=view==='podcasts'?'catalog.searchAudio':view==='videos'?'catalog.searchVideo':'catalog.searchStory';
@@ -456,7 +459,7 @@ export default function Studio(){
      сайта: на телефоне подвала человек может и не увидеть. */}
  {view==='settings'&&!author&&<section className="settings-panel"><div className="section-icon"><ShieldCheck size={22}/></div>
   <h2>{t('legal.panelTitle')}</h2><p>{t('settings.legalListener')}</p>
-  <div className="legal-links"><a href="/privacy">{t('legal.privacy')}</a><a href="/rules">{t('legal.rules')}</a></div></section>}
+  <div className="legal-links"><a href="/privacy" onClick={keepPlace}>{t('legal.privacy')}</a><a href="/rules" onClick={keepPlace}>{t('legal.rules')}</a></div></section>}
  {/* Вход в студию — только в программе для ПК (13 октября владелец убрал его
      и из браузера на ПК: «зачем? Если у меня есть приложение студия на ПК,
      убери, чтоб не искушать пользователей… подбирать пароли»). Подбор пароля
@@ -482,7 +485,7 @@ export default function Studio(){
    <label className="field">{t('settings.legalContact')}<input type="email" inputMode="email" autoComplete="off" maxLength={160} placeholder="name@example.com" value={legalContact} onChange={e=>setLegalContact(e.target.value)}/></label>
   </div>
   <button className="primary-button" onClick={()=>void run(()=>api('library',{action:'legal',name:legalName.trim(),contact:legalContact.trim()}),t('settings.legalSaved'))}><Check size={17}/>{t('settings.legalSave')}</button>
-  <div className="legal-links"><a href="/privacy">{t('legal.privacy')}</a><a href="/rules">{t('legal.rules')}</a></div>
+  <div className="legal-links"><a href="/privacy" onClick={keepPlace}>{t('legal.privacy')}</a><a href="/rules" onClick={keepPlace}>{t('legal.rules')}</a></div>
  </section>}
  {view==='settings'&&<section className="settings-panel wide-panel"><div className="section-icon"><HeartBeam size={22}/></div><h2>{t('settings.supportTitle')}</h2><p>{t('settings.supportText')}</p><div className="links-grid">{DONATIONS.map(dp=><label className="field" key={dp.kind}>{t(dp.labelKey)}<input type="url" value={donationDraft[dp.kind]??''} placeholder="https://…" onChange={e=>setDonationDraft(prev=>({...prev,[dp.kind]:e.target.value}))}/></label>)}</div><button className="primary-button" onClick={()=>void run(()=>api('library',{action:'donations',links:DONATIONS.map(dp=>({kind:dp.kind,url:(donationDraft[dp.kind]??'').trim()})).filter(l=>l.url)}),t('settings.donationSaved'))}><Check size={17}/>{t('settings.saveDonation')}</button><small>{t('settings.donationNote')}</small></section>}
  {/* Постер главной. Что открывается нажатием — выбирается здесь же: постер
@@ -569,8 +572,8 @@ export default function Studio(){
  {/* На ПК ссылки в подвале нет: там «Приложение» вверху и полоса с QR-кодом
      (владелец, 13 октября). */}
  {!shell&&!desk&&<a className="site-footer-app" href={APP_RELEASE.href} download><AndroidMark size={16}/>{t('app.download')}</a>}
- <a className="site-footer-link" href="/privacy">{t('legal.privacy')}</a>
- <a className="site-footer-link" href="/rules">{t('legal.rules')}</a>
+ <a className="site-footer-link" href="/privacy" onClick={keepPlace}>{t('legal.privacy')}</a>
+ <a className="site-footer-link" href="/rules" onClick={keepPlace}>{t('legal.rules')}</a>
  <span className="site-footer-note">{t('app.footerNote')}</span>
 </footer>}
 {data&&!data.needsSetup&&<LimelightNav className="bottom-nav" aria-label={t('nav.aria')} activeId={view} items={[

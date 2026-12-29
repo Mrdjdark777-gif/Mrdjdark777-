@@ -8,11 +8,10 @@ import type {LegalPack} from './types';
  * /privacy?lang=en, — язык телефона его не выбирает, интерфейс остаётся на
  * четырёх языках. Правил на английском нет: владелец просил только политику.
  *
- * Это перевод того же документа, а не отдельный текст: устройство, даты и
+ * Это перевод того же документа, а не отдельный текст: устройство и
  * подстановки сверяет с русским tests/guards/legal-docs.mjs.
  */
-export const en: Pick<LegalPack,'updated'|'privacy'> = {
-  "updated": "2026-12-13",
+export const en: Pick<LegalPack,'privacy'> = {
   "privacy": {
     "title": "Privacy Policy",
     "intro": "This policy explains what personal data is processed when you use the website {site} and the True Thrills apps for Android and Windows (the “service”), why it is processed, how long it is kept and what rights you have. It follows the requirements of the EU General Data Protection Regulation (GDPR) and the data protection laws of the countries where the service operates.",
@@ -153,7 +152,7 @@ export const en: Pick<LegalPack,'updated'|'privacy'> = {
       {
         "heading": "15. Changes to this policy",
         "paragraphs": [
-          "We may update this policy when the service or the law changes. The date of the last change is shown at the top of the page. We will announce significant changes in the service in advance."
+          "We may update this policy when the service or the law changes. We will announce significant changes in the service in advance."
         ]
       }
     ]

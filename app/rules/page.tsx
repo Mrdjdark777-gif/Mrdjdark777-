@@ -1,4 +1,6 @@
 import {LegalPage,legalMetadata} from '@/components/legal/legal-page';
 export const dynamic='force-dynamic';
-export async function generateMetadata(){return legalMetadata('rules');}
-export default function RulesPage(){return <LegalPage kind="rules"/>;}
+// ?lang=ru|uk|ro|it — явный выбор языка; без него — язык телефона.
+type Props={searchParams:Promise<{lang?:string|string[]}>};
+export async function generateMetadata({searchParams}:Props){return legalMetadata('rules',(await searchParams).lang);}
+export default async function RulesPage({searchParams}:Props){return <LegalPage kind="rules" lang={(await searchParams).lang}/>;}
