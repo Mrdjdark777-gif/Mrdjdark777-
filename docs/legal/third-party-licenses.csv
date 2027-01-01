@@ -143,6 +143,7 @@ package,version,license,shipped
 @img/sharp-win32-arm64,0.35.5,Apache-2.0 AND LGPL-3.0-or-later,yes
 @img/sharp-win32-ia32,0.35.5,Apache-2.0 AND LGPL-3.0-or-later,yes
 @img/sharp-win32-x64,0.35.5,Apache-2.0 AND LGPL-3.0-or-later,yes
+@isaacs/nonrecursive-glob-match,1.1.15,BlueOak-1.0.0,no
 @jridgewell/gen-mapping,0.3.13,MIT,no
 @jridgewell/remapping,2.3.5,MIT,no
 @jridgewell/resolve-uri,3.1.2,MIT,no
@@ -251,16 +252,16 @@ package,version,license,shipped
 @types/node,22.19.19,MIT,no
 @types/react,19.2.14,MIT,no
 @types/react-dom,19.2.3,MIT,no
-@typescript-eslint/eslint-plugin,8.69.0,MIT,no
-@typescript-eslint/parser,8.69.0,MIT,no
-@typescript-eslint/project-service,8.69.0,MIT,no
-@typescript-eslint/scope-manager,8.69.0,MIT,no
-@typescript-eslint/tsconfig-utils,8.69.0,MIT,no
-@typescript-eslint/type-utils,8.69.0,MIT,no
-@typescript-eslint/types,8.69.0,MIT,no
-@typescript-eslint/typescript-estree,8.69.0,MIT,no
-@typescript-eslint/utils,8.69.0,MIT,no
-@typescript-eslint/visitor-keys,8.69.0,MIT,no
+@typescript-eslint/eslint-plugin,8.79.0,MIT,no
+@typescript-eslint/parser,8.79.0,MIT,no
+@typescript-eslint/project-service,8.79.0,MIT,no
+@typescript-eslint/scope-manager,8.79.0,MIT,no
+@typescript-eslint/tsconfig-utils,8.79.0,MIT,no
+@typescript-eslint/type-utils,8.79.0,MIT,no
+@typescript-eslint/types,8.79.0,MIT,no
+@typescript-eslint/typescript-estree,8.79.0,MIT,no
+@typescript-eslint/utils,8.79.0,MIT,no
+@typescript-eslint/visitor-keys,8.79.0,MIT,no
 @unrs/resolver-binding-android-arm-eabi,1.12.2,MIT,no
 @unrs/resolver-binding-android-arm64,1.12.2,MIT,no
 @unrs/resolver-binding-darwin-arm64,1.12.2,MIT,no
@@ -311,7 +312,7 @@ better-sqlite3,11.10.0,MIT,yes
 bindings,1.5.0,MIT,yes
 bl,4.1.0,MIT,yes
 brace-expansion,1.1.22,MIT,no
-brace-expansion,5.1.4,MIT,no
+brace-expansion,5.1.6,MIT,no
 braces,3.0.3,MIT,no
 browserslist,4.28.9,MIT,no
 buffer,5.7.1,MIT,yes
@@ -436,7 +437,7 @@ hermes-parser,0.25.1,MIT,no
 hls.js,1.6.13,Apache-2.0,yes
 ieee754,1.2.1,BSD-3-Clause,yes
 ignore,5.3.2,MIT,no
-ignore,7.0.8,MIT,no
+ignore,7.0.19,MIT,no
 import-fresh,3.3.1,MIT,no
 imurmurhash,0.1.4,MIT,no
 inherits,2.0.4,ISC,yes
@@ -474,7 +475,7 @@ isexe,2.0.0,ISC,no
 iterator.prototype,1.1.5,MIT,no
 jiti,2.7.0,MIT,no
 js-tokens,4.0.0,MIT,no
-js-yaml,4.3.2,MIT,no
+js-yaml,4.3.3,MIT,no
 jsesc,3.1.0,MIT,no
 json-buffer,3.0.1,MIT,no
 json-schema-traverse,0.4.1,MIT,no
@@ -510,7 +511,7 @@ mediabunny,1.55.7,MPL-2.0,yes
 merge2,1.4.1,MIT,no
 micromatch,4.0.8,MIT,no
 mimic-response,3.1.0,MIT,yes
-minimatch,10.2.6,BlueOak-1.0.0,no
+minimatch,11.0.33,BlueOak-1.0.0,no
 minimatch,3.1.5,ISC,no
 minimist,1.2.8,MIT,yes
 mkdirp-classic,0.5.3,MIT,yes
@@ -579,8 +580,8 @@ safe-buffer,5.2.1,MIT,yes
 safe-push-apply,1.0.0,MIT,no
 safe-regex-test,1.1.0,MIT,no
 scheduler,0.27.0,MIT,yes
-semver,6.3.1,ISC,yes
-semver,7.8.5,ISC,yes
+semver,6.3.2,ISC,yes
+semver,7.8.6,ISC,yes
 set-function-length,1.2.2,MIT,no
 set-function-name,2.0.2,MIT,no
 set-proto,1.0.0,MIT,no
@@ -619,7 +620,7 @@ tar-fs,2.1.5,MIT,yes
 tar-stream,2.2.0,MIT,yes
 tinyglobby,0.2.17,MIT,no
 to-regex-range,5.0.1,MIT,no
-ts-api-utils,2.5.0,MIT,no
+ts-api-utils,2.5.1,MIT,no
 tsconfig-paths,3.15.0,MIT,no
 tslib,2.8.1,0BSD,yes
 tsx,4.23.13,MIT,no
@@ -631,7 +632,7 @@ typed-array-byte-length,1.0.3,MIT,no
 typed-array-byte-offset,1.0.4,MIT,no
 typed-array-length,1.0.8,MIT,no
 typescript,5.9.3,Apache-2.0,no
-typescript-eslint,8.69.0,MIT,no
+typescript-eslint,8.79.0,MIT,no
 uint8array-extras,1.5.0,MIT,yes
 unbox-primitive,1.1.0,MIT,no
 undici-types,6.21.0,MIT,no
@@ -650,5 +651,5 @@ word-wrap,1.2.5,MIT,no
 wrappy,1.0.2,ISC,yes
 yallist,3.1.1,ISC,no
 yocto-queue,0.1.0,MIT,no
-zod,3.25.76,MIT,no
+zod,4.6.7,MIT,no
 zod-validation-error,4.0.2,MIT,no
