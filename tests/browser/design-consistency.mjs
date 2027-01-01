@@ -78,7 +78,17 @@ try{
   const over=await page.evaluate(()=>{const d=document.querySelector('[role=dialog]'),x=d.querySelector('[data-slot=dialog-close]').getBoundingClientRect(),r=document.createRange();r.selectNodeContents(d.querySelector('[data-slot=dialog-title]'));return [...r.getClientRects()].some(t=>t.right>x.left&&t.bottom>x.top&&t.top<x.bottom);});
   check(!over,name+': название заходит под крестик');
   await page.touchscreen.tap(box.x+4,box.y+box.height/2);await page.locator('[role=dialog]').waitFor({state:'detached',timeout:5000}).catch(()=>check(false,name+': нажатие в край крестика не закрыло окно'));};
- await page.locator('.scene-menu').dispatchEvent('click');await dialog('меню выпуска');
+ // Слушатель ничего не может убрать с главной: долгое нажатие на постер и на
+ // кнопку под ним меню не открывает, а старая пометка «убрано» не действует.
+ check(await page.locator('.scene-menu').count()===0,'кнопка меню на постере вернулась');
+ const poster=await page.locator('.scene-title').textContent();
+ for(const target of ['.scene','.soft-hero-foot .scene-action']){
+  await page.locator(target).dispatchEvent('pointerdown',{button:0,pointerType:'touch',isPrimary:true});await page.waitForTimeout(800);
+  check(await page.getByRole('dialog').count()===0,'долгое нажатие ('+target+') открыло меню');
+  await page.locator(target).dispatchEvent('pointercancel',{pointerType:'touch'});}
+ await page.evaluate(async()=>{const d=await (await fetch('/api/library')).json(),shown=document.querySelector('.scene-title').textContent;localStorage.setItem('tt-hidden-v1',JSON.stringify(d.items.filter(p=>p.title===shown).map(p=>({id:p.id,at:0}))));});
+ await go(page,'/?mode=listen');
+ check(await page.locator('.scene-title').textContent()===poster,'старая пометка «убрано» сменила постер');
  await go(page,'/?mode=listen&view=videos');
  check(await page.locator('.post-card .post-cover > span').innerText().catch(()=>'')==='01','у видео в карточке нет номера, как у аудио и историй');
  await page.locator('.post-card .post-title').tap();await dialog('окно видео');

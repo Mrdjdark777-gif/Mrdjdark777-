@@ -189,12 +189,11 @@ try{
  await page.goto(base+'/?mode=listen');await settle(page);
  await page.evaluate(id=>{localStorage.setItem('tt-listening-v1',JSON.stringify([{id,position:768,duration:2300,updatedAt:Date.now()}]));},podcast.id);
  await page.reload();await settle(page);await shot(page,'home');
- // A held Play opens only the contextual menu, never playback behind it.
+ // A held Play opens nothing: the "remove from home" menu is gone.
  await page.locator('.scene-action').dispatchEvent('pointerdown',{button:0});await page.waitForTimeout(600);
- await page.getByRole('dialog').waitFor();await page.locator('.scene-action').dispatchEvent('click');
+ assert.equal(await page.getByRole('dialog').count(),0,'long press must not open a menu');
+ await page.locator('.scene-action').dispatchEvent('pointercancel');
  assert.equal(await page.locator('.podcast-player').count(),0,'long press must not play');
- assert.equal(await page.evaluate(()=>window.trueThrills.back()),true,'Back closes home menu');
- await page.getByRole('dialog').waitFor({state:'hidden'});
  // Каталог и поиск.
  await page.goto(base+'/?mode=listen&view=podcasts');await settle(page);await shot(page,'catalog');
  // Узкий гротеск капсом и номера 01/02/03 владелец отверг, увидев их на живом
@@ -1712,11 +1711,11 @@ try{
  await page.route('**/api/library',route=>route.fulfill({json:library}));
  await page.route('**/api/cover?*',route=>route.fulfill({status:404,body:'missing'}));
  await page.goto(base+'/?mode=listen');await settle(page);await page.locator('.scene-mark').waitFor();
- // Кнопка меню убрана с глаз по решению владельца, но осталась достижимой с
- // клавиатуры: пальцем и мышью её нет, Tab и Enter открывают то же меню.
- assert.equal(await page.locator('.scene-menu').evaluate(el=>getComputedStyle(el).pointerEvents),'none','кнопка меню не перехватывает нажатия по кадру');
- await page.locator('.scene-menu').focus();await page.keyboard.press('Enter');
- await page.locator('.card-menu-action').click();await page.getByRole('dialog').waitFor({state:'hidden'});
+ // Меню «Убрать с главной» больше нет (владелец, 1 января): кадр меняется, когда
+ // выпуск открыли, а не когда слушатель его убрал.
+ assert.equal(await page.locator('.scene-menu').count(),0,'меню «Убрать с главной» вернулось');
+ const shownTitle=await page.locator('.scene-title').textContent();
+ await page.evaluate(id=>{localStorage.setItem('tt-seen-v1',JSON.stringify([id]));window.dispatchEvent(new Event('tt-seen'));},library.items.find(p=>p.title===shownTitle).id);
  await page.locator('.scene-title').filter({hasText:'Голос северного ветра'}).waitFor({state:'attached'});
  assert.equal(await page.locator('.scene-mark').count(),1,'new fallback survives image failure and hero replacement');
  await page.unroute('**/api/library');await page.unroute('**/api/cover?*');

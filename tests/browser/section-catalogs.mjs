@@ -292,7 +292,7 @@ try{
   const song=items.find(p=>p.title==='76 дней');await api({action:'hero',id:song.id,key:await cover('hero-lake.jpg')});
   await page.goto(base+'/?mode=listen');await page.waitForLoadState('networkidle').catch(()=>{});await page.waitForTimeout(900);
   const h=await page.evaluate(()=>{const b=s=>document.querySelector(s)?.getBoundingClientRect();
-   return {scene:b('.scene'),head:b('.top-header'),brand:b('.top-header-brand'),eyebrow:b('.scene .soft-eyebrow'),menu:b('.scene-menu')};});
+   return {scene:b('.scene'),head:b('.top-header'),brand:b('.top-header-brand'),eyebrow:b('.scene .soft-eyebrow')};});
   if(!h.scene)problems.push('главная: нет постера');
   else{const air=h.scene.top-h.brand.bottom;
    if(air<1)problems.push('главная: постер заходит на логотип шапки ('+Math.round(air)+')');

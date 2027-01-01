@@ -59,7 +59,6 @@ export function homeScene(input: {
   posts: ScenePost[];
   progress: SceneProgress[];
   seen: string[];
-  hidden: string[];
   /** Публикация, закреплённая автором в кадре. */
   pinned?: string | null;
   /**
@@ -77,7 +76,7 @@ export function homeScene(input: {
   // поэтому берём первую запись, которую ещё можно продолжить.
   let resume: HomeScene['resume'] = null;
   for (const mark of input.progress) {
-    if (mark.position < RESUME_MIN || input.hidden.includes(mark.id)) continue;
+    if (mark.position < RESUME_MIN) continue;
     const post = published.find(p => p.id === mark.id && p.kind === 'podcast');
     if (!post || finished(mark.position, mark.duration)) continue;
     resume = {post, position: mark.position, duration: mark.duration || post.duration};
@@ -85,18 +84,17 @@ export function homeScene(input: {
   }
 
   // В кадре — самая свежая публикация, которую ещё не открывали; если открыты
-  // все, просто самая свежая. Убранное с главной пропускается, но когда убрано
-  // всё, кадр остаётся: пустая главная при непустом канале хуже.
+  // все, просто самая свежая. Убрать публикацию из кадра слушатель не может:
+  // кадром распоряжается автор.
   const pinned = input.pinned
-    ? published.find(p => p.id === input.pinned && !input.hidden.includes(p.id)) ?? null
+    ? published.find(p => p.id === input.pinned) ?? null
     : null;
   // Закрепление автора сильнее запрета: закрепил запись эфира сам — значит так
   // и задумано. Запрет действует только когда кадр выбирается сам.
   const noHero = input.noHero ?? [];
   const free = byDate.filter(p => !noHero.includes(p.id));
   const hero = pinned
-    ?? free.find(p => !input.seen.includes(p.id) && !input.hidden.includes(p.id))
-    ?? free.find(p => !input.hidden.includes(p.id))
+    ?? free.find(p => !input.seen.includes(p.id))
     ?? free[0]
     ?? null;
   return {hero, resume};
@@ -110,14 +108,13 @@ export function homeScene(input: {
 export function freshSections(input: {
   posts: ScenePost[];
   seen: string[];
-  hidden: string[];
   heroId?: string | null;
 }): Set<string> {
   const fresh = new Set<string>();
   for (const post of input.posts) {
     if (post.published !== 1) continue;
     if (post.id === input.heroId) continue;
-    if (input.seen.includes(post.id) || input.hidden.includes(post.id)) continue;
+    if (input.seen.includes(post.id)) continue;
     fresh.add(post.kind);
   }
   return fresh;
@@ -128,9 +125,9 @@ export function freshSections(input: {
  *
  * Постер рисуется под кадр 15:7 и загружается отдельно; обложка 4:5 остаётся
  * карусели, каталогу и плееру. Постер стоит в кадре, только если в кадре тот
- * выпуск, для которого его загрузили. Слушатель убрал этот выпуск с главной
- * или автор снял его с публикации — кадр уходит к другому выпуску, и чужая
- * афиша с чужим названием на нём была бы враньём.
+ * выпуск, для которого его загрузили. Автор снял этот выпуск с публикации —
+ * кадр уходит к другому, и чужая афиша с чужим названием на нём была бы
+ * враньём.
  */
 export function heroPicture(heroId: string, poster: {post: string; src: string} | null | undefined, cover: string): string {
   return poster && poster.post === heroId && poster.src ? poster.src : cover;

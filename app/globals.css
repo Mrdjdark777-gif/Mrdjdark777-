@@ -284,15 +284,6 @@ body:has(.podcast-player) .main-content{padding-bottom:calc(var(--bottom-nav-h) 
 @keyframes splash-slide{from{transform:translateX(-100%)}to{transform:translateX(350%)}}
 @media(prefers-reduced-motion:reduce){.splash img,.splash-bar,.splash-bar span{animation:none}}
 
-/* Меню карточки главной: выезжает снизу по долгому нажатию. Затемнение ловит
-   тап мимо меню — так его закрывают на телефоне, не целясь в «Отмена». */
-
-.card-menu-action{display:flex;align-items:center;gap:12px;min-height:52px;padding:0 12px;border-radius:12px;font-size:16px;color:#fff;background:none;border:none;text-align:left}
-.card-menu-action:active{background:#22282a}
-
-@keyframes card-menu-fade{from{opacity:0}to{opacity:1}}
-@keyframes card-menu-rise{from{transform:translateY(18px)}to{transform:translateY(0)}}
-
 /* Главная на телефоне должна умещаться целиком вместе с подписью внизу: в
    приложении системные отступы (статус-бар сверху, жест-бар снизу) съедают
    ещё несколько десятков пикселей, которых в браузере нет. Поэтому на узких
@@ -604,8 +595,6 @@ body:has(.podcast-player.is-mini) .immersion{min-height:calc(100dvh - var(--bott
 .scene-action{display:inline-flex;align-items:center;justify-content:center;gap:10px;align-self:stretch;
  min-height:var(--tt-cta);margin-top:4px;border-radius:999px;border:none;font-size:16px;font-weight:700;
  background:var(--teal);color:#08201E;box-shadow:0 14px 34px -16px rgba(111,231,222,.85)}
-.scene-menu{position:absolute;top:8px;right:12px;width:40px;height:40px;border-radius:50%;
- display:grid;place-items:center;color:#e4e8e9;background:rgba(8,10,11,.42);border:none;z-index:2}
 
 .resume-row,.live-strip{display:flex;align-items:center;gap:12px;width:100%;padding:11px 14px;border-radius:16px;
  background:var(--surface);border:1px solid var(--line);color:#f4f3f1;text-align:left}
@@ -659,7 +648,6 @@ body:has(.podcast-player.is-mini) .immersion{min-height:calc(100dvh - var(--bott
 /* Кадр уходит под шапку, поэтому отступ сверху освобождает ей место. */
 .immersion>.scene{padding-top:calc(104px + env(safe-area-inset-top))}
 
-.scene-menu{top:calc(58px + env(safe-area-inset-top))}
 .scene-fallback{padding-top:calc(236px + env(safe-area-inset-top))!important}
 .scene-fallback .scene-mark{bottom:calc(100% - 220px - env(safe-area-inset-top))}
 @media(max-height:700px){.immersion>.scene{padding-top:calc(92px + env(safe-area-inset-top))}
@@ -930,12 +918,6 @@ body:has(.podcast-player.is-mini) .immersion{min-height:calc(100dvh - var(--bott
 
 /* Строка поддержки без приписки: остаются знак, слово и стрелка. */
 .support-strip-label{flex:1}
-
-/* Точка входа в меню кадра: владелец просил убрать её с глаз, но совсем
-   удалять нельзя — с клавиатуры долгое нажатие недоступно. Кнопка невидима
-   до тех пор, пока на неё не придёт фокус с клавиатуры. */
-.scene-menu{opacity:0;pointer-events:none}
-.scene-menu:focus-visible{opacity:1;pointer-events:auto}
 
 /* ============================================================================
    Студия на ПК — рабочее место одного человека, а не витрина. Содержимое

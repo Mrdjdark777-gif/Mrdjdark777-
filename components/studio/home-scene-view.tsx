@@ -1,15 +1,13 @@
 'use client';
 import './home-soft.css';
-import {useEffect,useRef,useState} from 'react';
-import {BookOpen,ChevronRight,Clock,EyeOff,Play,MoreHorizontal,X} from 'lucide-react';
-import {Dialog,DialogContent,DialogHeader,DialogTitle} from '@/components/ui/dialog';
-import {pushBackLayer,BACK_MENU} from '@/lib/back-stack';
+import {useEffect,useState} from 'react';
+import {BookOpen,ChevronRight,Clock,Play,X} from 'lucide-react';
 import {homeScene,heroPicture,type ScenePost} from '@/lib/home-scene';
 import {kindTagKey} from '@/lib/audio-category';
 import {useTilt} from '@/hooks/use-tilt';
 import {useDrum} from '@/hooks/use-drum';
 import {hideResume,readProgress,readResumeHidden} from '@/lib/listening-progress';
-import {readSeen,readHidden,hideHighlight} from '@/lib/seen-posts';
+import {readSeen} from '@/lib/seen-posts';
 import {useT} from '@/components/i18n-provider';
 import {clock,haptic,coverSrc} from '@/lib/client';
 import {Artwork} from './artwork';
@@ -18,7 +16,6 @@ import {Artwork} from './artwork';
  * карусель свежего, строка архива, карточка поддержки с площадками.
  * Навигация, плеер и видимость публикаций работают как раньше.
  */
-const HOLD_MS=500;
 type Live={id:string;title:string;cover:boolean};
 const coverOf=(p:ScenePost)=>coverSrc(p);
 /**
@@ -40,20 +37,16 @@ export function HomeSceneView<T extends ScenePost>({posts,live,onOpen,onOpenLive
  noHero?:string[];
 }){
  const {t}=useT();
- const [device,setDevice]=useState<{progress:ReturnType<typeof readProgress>;seen:string[];hidden:string[]}>({progress:[],seen:[],hidden:[]});
- const [menu,setMenu]=useState<{id:string;title:string}|null>(null);
- const hold=useRef<ReturnType<typeof setTimeout>|null>(null),held=useRef(false);
- // Прогресс, открытые и убранные карточки лежат в хранилище устройства,
- // поэтому читаются после первой отрисовки: на сервере localStorage нет.
+ const [device,setDevice]=useState<{progress:ReturnType<typeof readProgress>;seen:string[]}>({progress:[],seen:[]});
+ // Прогресс и открытые карточки лежат в хранилище устройства, поэтому
+ // читаются после первой отрисовки: на сервере localStorage нет.
  useEffect(()=>{
   const update=()=>{const off=readResumeHidden();
-   setDevice({progress:readProgress().filter(p=>!off.includes(p.id)),seen:readSeen(),hidden:readHidden().map(h=>h.id)});};
+   setDevice({progress:readProgress().filter(p=>!off.includes(p.id)),seen:readSeen()});};
   const timer=setTimeout(update,0);
-  for(const event of ['tt-progress','tt-seen','tt-hidden'])window.addEventListener(event,update);
-  return()=>{clearTimeout(timer);for(const event of ['tt-progress','tt-seen','tt-hidden'])window.removeEventListener(event,update);};
+  for(const event of ['tt-progress','tt-seen'])window.addEventListener(event,update);
+  return()=>{clearTimeout(timer);for(const event of ['tt-progress','tt-seen'])window.removeEventListener(event,update);};
  },[]);
- useEffect(()=>()=>{if(hold.current)clearTimeout(hold.current);},[]);
- useEffect(()=>menu?pushBackLayer(BACK_MENU,()=>{setMenu(null);return true;}):undefined,[menu]);
 
  // Лента свежего — барабан на Embla; всё про бросок, круг и выделение
  // середины живёт в hooks/use-drum.ts.
@@ -70,7 +63,7 @@ export function HomeSceneView<T extends ScenePost>({posts,live,onOpen,onOpenLive
  // повторяется уже по готовой карусели.
  useTilt(reel,posts.length>0);
 
- const picked=homeScene({posts,progress:device.progress,seen:device.seen,hidden:device.hidden,pinned,noHero});
+ const picked=homeScene({posts,progress:device.progress,seen:device.seen,pinned,noHero});
 
  // homeScene отдаёт свой узкий тип; открывать нужно исходную публикацию со
  // всеми полями, поэтому находим её по id.
@@ -79,7 +72,7 @@ export function HomeSceneView<T extends ScenePost>({posts,live,onOpen,onOpenLive
  // Свежее — то, чего ещё нет в кадре и в строке «Продолжить»: повторять
  // один и тот же выпуск в двух местах подряд незачем.
  const shown=new Set([hero?.id,resume?.post.id].filter(Boolean) as string[]);
- const latest=posts.filter(p=>p.published===1&&!shown.has(p.id)&&!device.hidden.includes(p.id))
+ const latest=posts.filter(p=>p.published===1&&!shown.has(p.id))
   .sort((a,b)=>b.createdAt-a.createdAt).slice(0,12);
  // Лента барабана: при малом числе выпусков — повторы по кругу, не меньше
  // шестнадцати карточек. Шестнадцать карточек шире любого окна приложения
@@ -95,23 +88,16 @@ export function HomeSceneView<T extends ScenePost>({posts,live,onOpen,onOpenLive
  const heroKind=hero?t(kindTagKey(hero)):'';
  // Полоса под кнопкой показывает настоящее место в выпуске, а не оформление:
  // нет длительности — нет и полосы.
- const press=hero?{
-  onPointerDown:(e:React.PointerEvent)=>{if(e.button!==0)return;held.current=false;if(hold.current)clearTimeout(hold.current);hold.current=setTimeout(()=>{held.current=true;haptic();setMenu({id:hero.id,title:hero.title});},HOLD_MS);},
-  onPointerUp:()=>{if(hold.current)clearTimeout(hold.current);},
-  onPointerLeave:()=>{if(hold.current)clearTimeout(hold.current);},
-  onPointerCancel:()=>{if(hold.current)clearTimeout(hold.current);held.current=true;},
-  onContextMenu:(e:React.MouseEvent)=>e.preventDefault(),
- }:{};
  return <div className="immersion tt-soft-home">
   {/* Нажатие на сам постер открывает то, что автор к нему привязал, — как
-      кнопка под ним. Долгое нажатие по-прежнему открывает меню выпуска, и
-      после него обычное нажатие не срабатывает. */}
-  <section className={'scene'+(heroCover?'':' scene-fallback')+(hero?' is-tappable':'')} {...press}
-   onClick={hero?()=>{if(held.current){held.current=false;return;}haptic();onOpen(hero,!!heroResume);}:undefined}>
+      кнопка под ним. Меню «Убрать с главной» по долгому нажатию больше нет:
+      слушатель случайно убирал постер, и в кадр вставал чужой выпуск
+      (владелец, 1 января). Что стоит в кадре, решает только автор. */}
+  <section className={'scene'+(heroCover?'':' scene-fallback')+(hero?' is-tappable':'')} onContextMenu={e=>e.preventDefault()}
+   onClick={hero?()=>{haptic();onOpen(hero,!!heroResume);}:undefined}>
    <Artwork className="scene-photo" src={heroCover} referrerPolicy="no-referrer" fallback={<img className="scene-mark" src="/brand/logo.png?v=0.4.1" alt="" width="132" height="132"/>}/>
    <div className="scene-shade" aria-hidden="true"/>
    {hero?<>
-    <button type="button" className="scene-menu tt-pressable" aria-label={t('player.menu')} onPointerDown={e=>e.stopPropagation()} onClick={e=>{e.stopPropagation();haptic();setMenu({id:hero.id,title:hero.title});}}><MoreHorizontal size={20}/></button>
     {/* На постере название уже нарисовано — своё мы поверх не кладём. Оно
         остаётся в разметке для экранных дикторов и для проверок, но не
         показывается. Видна только надстрочная подпись: по ней понятно,
@@ -126,11 +112,9 @@ export function HomeSceneView<T extends ScenePost>({posts,live,onOpen,onOpenLive
       за полоса… почему её нельзя убрать»). Место остановки видно в самой
       кнопке: «Продолжить · 1:29».
       Кнопка стоит ПОД постером, а не на нём: на афише внизу своя надпись, и
-      кнопка её закрывала. Долгое нажатие обрабатывается и здесь: выйдя из
-      кадра, кнопка перестала открывать меню выпуска, потому что обработчик
-      висел только на кадре. */}
-  {hero&&<div className="soft-hero-foot" {...press}>
-   <button type="button" className={'scene-action'+(heroResume?' has-reset':'')} onClick={()=>{if(held.current){held.current=false;return;}haptic();onOpen(hero,!!heroResume);}}>{hero.kind==='story'?<BookOpen size={19}/>:<Play size={19} fill="currentColor"/>}{heroAction}{heroResume&&heroResume.position>0&&<span className="scene-action-time">· {clock(heroResume.position)}</span>}</button>
+      кнопка её закрывала. */}
+  {hero&&<div className="soft-hero-foot">
+   <button type="button" className={'scene-action'+(heroResume?' has-reset':'')} onClick={()=>{haptic();onOpen(hero,!!heroResume);}}>{hero.kind==='story'?<BookOpen size={19}/>:<Play size={19} fill="currentColor"/>}{heroAction}{heroResume&&heroResume.position>0&&<span className="scene-action-time">· {clock(heroResume.position)}</span>}</button>
    {/* Крестик внутри плашки «Продолжить»: убирает место остановки, и
        кнопка снова «Слушать» с начала (14 октября владелец). */}
    {heroResume&&<button type="button" className="scene-action-reset tt-pressable" aria-label={t('home.resumeReset')} title={t('home.resumeReset')}
@@ -203,13 +187,5 @@ export function HomeSceneView<T extends ScenePost>({posts,live,onOpen,onOpenLive
    {links&&<div className="soft-socials"><span className="soft-socials-label">{t('home.socialsLabel')}</span>{links}</div>}
   </section>
   </div>
-
-  <Dialog open={!!menu} onOpenChange={open=>{if(!open)setMenu(null);}}>
-   <DialogContent aria-describedby={undefined}>
-    <DialogHeader><DialogTitle>{menu?.title}</DialogTitle></DialogHeader>
-    <button className="card-menu-action" onClick={()=>{if(menu)hideHighlight(menu.id,0);setMenu(null);}}><EyeOff size={18}/>{t('home.hideCard')}</button>
-    <button className="quiet-button" onClick={()=>setMenu(null)}>{t('common.cancel')}</button>
-   </DialogContent>
-  </Dialog>
  </div>;
 }
