@@ -188,6 +188,11 @@ try{
   const moving=()=>page.evaluate(()=>{const v=document.querySelector('.tt-reader-picture video');return v&&{on:v.dataset.on,time:v.currentTime,muted:v.muted,loop:v.loop,paused:v.paused};});
   await page.waitForFunction(()=>document.querySelector('.tt-reader-picture video')?.currentTime>1.6,null,{timeout:15000});
   const state=await moving();assert.ok(state.on==='yes'&&state.muted&&state.loop&&!state.paused,theme+': движение не идёт: '+JSON.stringify(state));
+  // Движение останавливаем на показанном кадре: снимок и палец — это два
+  // шага, и на медленной машине петля успевала уйти вперёд на полсекунды.
+  // Проверка падала, хотя лист уходил ровно с тем кадром, что был в тот миг.
+  await page.evaluate(()=>document.querySelector('.tt-reader-picture video').pause());await page.waitForTimeout(150);
+  const stopped=(await moving()).time;
   const picture={x:0,y:8,w:780,h:240},live1=await page.screenshot();
   await grab();const bent=await page.screenshot();
   const off=await diff(page,live1,bent,picture);
@@ -195,7 +200,10 @@ try{
   // Отпустили — страница легла обратно и движение продолжилось, а не началось заново.
   await page.mouse.up();
   await page.waitForFunction(()=>document.querySelector('.tt-reader-gl')?.dataset.on==='no',null,{timeout:5000});
-  const back=await page.screenshot();assert.ok(await diff(page,bent,back,picture)<9,theme+': страница легла обратно с другим кадром');
+  const back=await page.screenshot();
+  // Петля уже могла пойти дальше: яркость клипа растёт на 22 за секунду.
+  const gone=Math.max(0,((await moving())?.time??stopped)-stopped);
+  assert.ok(await diff(page,bent,back,picture)<9+22*gone,theme+': страница легла обратно с другим кадром');
   await page.waitForFunction(()=>document.querySelector('.tt-reader-picture video')?.dataset.on==='yes',null,{timeout:8000});
   assert.ok((await moving()).time>=1.5,theme+': после возврата страницы движение началось сначала');
   // Выключатель в настройках чтения.
