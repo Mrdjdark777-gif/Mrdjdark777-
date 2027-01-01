@@ -11,7 +11,7 @@ const {outputFiles} = await build({entryPoints: [path.join(root, 'lib/home-scene
 const {homeScene, freshSections, heroPicture} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].text).toString('base64'));
 
 const post = (id, over = {}) => ({id, kind: 'podcast', title: 'Выпуск ' + id, description: '', duration: 600, published: 1, createdAt: Number(id), coverKey: null, coverUrl: null, ...over});
-const base = {posts: [post('3'), post('2'), post('1')], progress: [], seen: [], hidden: []};
+const base = {posts: [post('3'), post('2'), post('1')], progress: [], seen: []};
 
 // В кадре — самая свежая публикация.
 assert.equal(homeScene(base).hero.id, '3');
@@ -45,11 +45,10 @@ assert.equal(homeScene({...base, progress: [{id: 'исчез', position: 50, dur
 // Неизвестная длительность берётся из самой публикации, а не остаётся нулём.
 assert.equal(homeScene({...base, progress: [{id: '1', position: 50, duration: 0}]}).resume.duration, 600);
 
-// Убранное с главной пропускается и в кадре, и в строке продолжения…
-assert.equal(homeScene({...base, hidden: ['3']}).hero.id, '2');
-assert.equal(homeScene({...base, progress: [{id: '1', position: 50, duration: 600}], hidden: ['1']}).resume, null);
-// …но когда убрано всё, кадр остаётся: пустая главная при непустом канале хуже.
-assert.equal(homeScene({...base, seen: ['3', '2', '1'], hidden: ['3', '2', '1']}).hero.id, '3');
+// Убрать публикацию с главной слушатель не может: старые пометки «убрано»,
+// оставшиеся на телефонах, кадр больше не трогают (владелец, 1 января).
+assert.equal(homeScene({...base, hidden: ['3']}).hero.id, '3', 'старая пометка «убрано» увела кадр к другому выпуску');
+assert.equal(homeScene({...base, progress: [{id: '1', position: 50, duration: 600}], hidden: ['1']}).resume.post.id, '1');
 
 // Черновики автора на главную слушателя не попадают.
 assert.equal(homeScene({...base, posts: [post('9', {published: 0})]}).hero, null);
@@ -60,7 +59,7 @@ assert.equal(homeScene({...base, posts: []}).hero, null);
 const pinnedBase = {...base, pinned: '1'};
 assert.equal(homeScene(pinnedBase).hero.id, '1', 'закреплённая публикация стоит в кадре');
 assert.equal(homeScene({...base, pinned: 'нет такой'}).hero.id, '3', 'исчезнувшее закрепление возвращает обычное правило');
-assert.equal(homeScene({...base, pinned: '1', hidden: ['1']}).hero.id, '3', 'убранная с главной закреплённая не держит кадр');
+assert.equal(homeScene({...base, pinned: '1', hidden: ['1']}).hero.id, '1', 'старая пометка «убрано» сняла постер автора');
 assert.equal(homeScene({...base, posts: [post('3'), post('2'), post('1', {published: 0})], pinned: '1'}).hero.id, '3', 'снятая с публикации не держит кадр');
 assert.equal(homeScene({...base, pinned: ''}).hero.id, '3', 'пустое закрепление — это его отсутствие');
 
@@ -81,15 +80,14 @@ assert.equal(heroPicture('1', poster, '/api/cover?id=1'), poster.src, 'над с
 assert.equal(heroPicture('3', poster, '/api/cover?id=3'), '/api/cover?id=3', 'над чужим выпуском постера нет — обложка выпуска');
 assert.equal(heroPicture('1', null, '/api/cover?id=1'), '/api/cover?id=1', 'без постера — обложка выпуска');
 assert.equal(heroPicture('1', {post: '1', src: ''}, '/api/cover?id=1'), '/api/cover?id=1', 'пустой адрес постера — не постер');
-// Слушатель убрал закреплённый выпуск с главной: кадр уходит к другому, и
+// Автор снял закреплённый выпуск с публикации: кадр уходит к другому, и
 // постер вместе с ним не переезжает.
-assert.equal(heroPicture(homeScene({...base, pinned: '1', hidden: ['1']}).hero.id, poster, 'cover'), 'cover', 'постер не переезжает на чужой выпуск');
+assert.equal(heroPicture(homeScene({...base, posts: [post('3'), post('1', {published: 0})], pinned: '1'}).hero.id, poster, 'cover'), 'cover', 'постер не переезжает на чужой выпуск');
 
 // Метки «новое» рассказывают про другие разделы, раз кадр занят одним.
 const mixed = [post('9', {kind: 'video'}), post('8', {kind: 'story'}), post('7')];
-assert.deepEqual([...freshSections({posts: mixed, seen: [], hidden: [], heroId: '9'})].sort(), ['podcast', 'story'], 'публикация в кадре меткой не считается');
-assert.deepEqual([...freshSections({posts: mixed, seen: ['8'], hidden: [], heroId: '9'})], ['podcast'], 'открытое перестаёт быть новым');
-assert.deepEqual([...freshSections({posts: mixed, seen: [], hidden: ['7', '8'], heroId: '9'})], [], 'убранное с главной меток не даёт');
-assert.deepEqual([...freshSections({posts: [post('6', {published: 0})], seen: [], hidden: []})], [], 'черновик не обещает нового');
+assert.deepEqual([...freshSections({posts: mixed, seen: [], heroId: '9'})].sort(), ['podcast', 'story'], 'публикация в кадре меткой не считается');
+assert.deepEqual([...freshSections({posts: mixed, seen: ['8'], heroId: '9'})], ['podcast'], 'открытое перестаёт быть новым');
+assert.deepEqual([...freshSections({posts: [post('6', {published: 0})], seen: []})], [], 'черновик не обещает нового');
 
 console.log('PASS: постер главной стоит только над своим выпуском; кадром распоряжается автор, иначе в нём самая свежая неоткрытая публикация; записи эфиров в кадр сами не встают, но закрепить их можно; «Продолжить» — отдельный выпуск со своей позицией; метки «новое» рассказывают про другие разделы');

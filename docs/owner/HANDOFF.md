@@ -191,9 +191,10 @@ is the source, but not the final word):
   Section headings and the typographic player use Lora, the same face as episode
   titles. The app ships no third font.
 - The 01/02/03 section numbering is gone: it did not mean anything.
-- The "…" button on the home frame is hidden from view; it stays in the markup
-  and reachable from the keyboard, because a long press is not available to a
-  keyboard.
+- A listener cannot remove anything from the home screen. The long-press menu
+  with "Remove from the home screen" and its "…" button are gone (1 January):
+  a listener could hide the poster by accident and another episode took its
+  place. Marks left on phones by the old menu are ignored.
 - Subtitles under section tiles are gone; a "new" mark replaces them.
 - The fifth navigation item "Live" stays, although the sheet has four: without
   it the live screen is unreachable when no stream is running.

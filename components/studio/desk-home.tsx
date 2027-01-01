@@ -94,7 +94,7 @@ export function DeskHome<T extends DeskPost>({posts,live,liveAction,onOpen,onOpe
   const timer=setTimeout(update,0);window.addEventListener('tt-progress',update);
   return()=>{clearTimeout(timer);window.removeEventListener('tt-progress',update);};
  },[]);
- const picked=homeScene({posts,progress,seen:[],hidden:[],pinned,noHero});
+ const picked=homeScene({posts,progress,seen:[],pinned,noHero});
  const hero=picked.hero?posts.find(p=>p.id===picked.hero!.id)??null:null;
  const resume=picked.resume?{...picked.resume,post:posts.find(p=>p.id===picked.resume!.post.id)!}:null;
  const heroResume=resume?.post.id===hero?.id?resume:null;

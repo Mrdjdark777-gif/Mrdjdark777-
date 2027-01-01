@@ -441,19 +441,19 @@ try{
    await page.screenshot({path:path.join(out,`rotate-${w}x${h}-боком-${name}.png`)});
   }
   // Мало выпусков — как у владельца: на главной остаются четыре карточки
-  // (остальные скрыты так же, как их скрывает слушатель, через меню
-  // карточки). Лента обязана идти по кругу и стоя, и боком.
+  // (остальных сервер не отдаёт). Лента обязана идти по кругу и стоя, и боком.
   {const list=await (await fetch(base+'/api/library',{headers:{cookie}})).json();
    const keep=new Set(list.items.filter(p=>p.published).slice(0,6).map(p=>p.id));
-   const hide=list.items.filter(p=>p.published&&!keep.has(p.id)).map((p,i)=>({id:p.id,at:Date.now()-i}));
-   await page.evaluate(h=>localStorage.setItem('tt-hidden-v1',JSON.stringify(h)),hide);
-   await page.locator('.bottom-nav > *').nth(2).click();await page.waitForTimeout(900);
+   const few=async route=>{const r=await route.fetch(),d=await r.json();
+    await route.fulfill({response:r,json:{...d,items:(d.items??[]).filter(p=>keep.has(p.id))}});};
+   await page.route('**/api/library',few);
+   await page.goto(base+'/?mode=listen');await settle(page);
    for(const [W,H,label] of [[h,w,'боком, мало выпусков'],[w,h,'стоя, мало выпусков']]){
     await rotate(page,W,H,'left');screens++;
     const where='поворот '+w+'×'+h+' → '+label;
     await page.screenshot({path:path.join(out,`rotate-${w}x${h}-${label.replace(/[\s,]+/g,'-')}.png`)});
     await checkCarousel(page,where,true);}
-   await page.evaluate(()=>localStorage.removeItem('tt-hidden-v1'));}
+   await page.unroute('**/api/library',few);}
   await ctx.close();
  };
  const phones=[[320,568],[360,640],[360,780],[375,667],[384,854],[390,844],[412,915],[430,932],[480,1000]];
