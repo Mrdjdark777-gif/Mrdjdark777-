@@ -493,7 +493,7 @@ export function StoryReader({id,title,description,body,onClose}:{
    }
    ctx.font=shown.css(line.kind);
    ctx.letterSpacing=line.kind==='title'?(-shown.size(line.kind)*0.02)+'px':'0px';
-   ctx.fillStyle=line.kind==='intro'?soft:line.kind==='num'?tint:ink;
+   ctx.fillStyle=line.kind==='intro'||line.kind==='break'?soft:line.kind==='num'?tint:ink;
    const x=frame.left+c*(frame.width+frame.gap)+(frame.book&&line.kind==='para'&&line.first?frame.indent:0),letter=ctx.measureText('Ё');
    // Базовая линия — как её считает разметка: подъём и спуск шрифта округлены
    // до точки, половина лишней высоты строки — вниз до целой. С «middle» холст

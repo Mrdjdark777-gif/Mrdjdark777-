@@ -21,8 +21,9 @@
 
 import {isPictureLine, pictureOf} from '@/lib/story-pictures.mjs';
 
-/** num и chapter — номер главы и её название; pic — иллюстрация. */
-export type Kind = 'title' | 'intro' | 'num' | 'chapter' | 'para' | 'pic';
+/** num и chapter — номер главы и её название; pic — иллюстрация;
+ *  break — знак между сценами внутри главы. */
+export type Kind = 'title' | 'intro' | 'num' | 'chapter' | 'para' | 'pic' | 'break';
 
 /** Иллюстрация: размер известен заранее, из метки в тексте. */
 export type Picture = {id: string; place: 'chapter' | 'page' | 'text'; w: number; h: number; live?: boolean};
@@ -192,13 +193,18 @@ export function paginate(blocks: Block[], metrics: Metrics): Page[] {
   const lines = wrap(block, metrics);
   if (!lines.length) continue;
   if (block.kind === 'para') body = true;
+  // Знак между сценами стоит на воздухе и сверху, и снизу. На ПК абзацы идут
+  // без пустых строк, и без этой строки знак слипался бы с текстом над ним.
+  if (block.kind === 'break' && page.length && page[page.length - 1].text) {
+   if (used + 1 < limit) put({text: '', kind: 'break', first: false, rows: 1}); else close();
+  }
   for (let at = 0; at < lines.length; at++) {
    const line = lines[at];
    while (page.length && used + line.rows > limit) close();
    // Заголовок не остаётся один на дне страницы: если за ним на этой странице
    // нет места ни для одной строки текста, он уходит целиком на следующую.
    if ((block.kind === 'title' || block.kind === 'chapter') && at === lines.length - 1 && used + line.rows >= limit) close();
-   if (block.kind === 'chapter' || block.kind === 'num') line.center = true;
+   if (block.kind === 'chapter' || block.kind === 'num' || block.kind === 'break') line.center = true;
    put(line);
   }
   const gap = Math.max(0, Math.round(metrics.after(block.kind)));
@@ -242,6 +248,12 @@ export function reflow(lines: string[]): string[] {
  }
  return out;
 }
+
+/** Знак между сценами: «⁂», «***» или «* * *» отдельной строкой. Показываем его
+ *  всегда тремя звёздочками в строку: «⁂» на телефоне выходил крупным, у левого
+ *  края, и владелец принял его за снежинки. Сам текст в базе не меняется. */
+const SCENE = /^(?:⁂|\*(?:\s*\*){2,})$/;
+export const SCENE_BREAK = '* * *';
 
 const ORDER='(?:[IVXLC]+|\\d{1,3}|перв\\S+|втор\\S+|трет\\S+|четв[её]рт\\S+|пят\\S+|шест\\S+|седьм\\S+|восьм\\S+|девят\\S+|десят\\S+)';
 const NAMED = new RegExp('^((?:Глава|Часть|Розділ|Частина|Capitolul|Partea|Capitolo|Parte|Chapter|Part)\\s+' + ORDER + ')(?:\\s*[.:—–-]\\s*(.+))?$', 'i');
@@ -306,8 +318,10 @@ export function blocksOf(title: string, description: string | undefined, body: s
  let lines: string[] = [];
  all.forEach((line, at) => {
   const chapter = chapters.get(at);
-  if (line.trim() && !chapter && !isPictureLine(line)) {lines.push(line); return;}
+  const scene = SCENE.test(line.trim());
+  if (line.trim() && !chapter && !scene && !isPictureLine(line)) {lines.push(line); return;}
   text(lines); lines = [];
+  if (scene) {blocks.push({kind: 'break', text: SCENE_BREAK}); return;}
   if (chapter) {
    if (chapter.num) blocks.push({kind: 'num', text: chapter.num, opens: true});
    blocks.push({kind: 'chapter', text: chapter.title, opens: !chapter.num});
