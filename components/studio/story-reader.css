@@ -59,7 +59,7 @@
    заранее, и второй перенос, браузерный, только сломал бы сетку. */
 .tt-reader-line{display:flex;align-items:center;white-space:pre}
 .tt-reader-line.is-title{letter-spacing:-.02em}
-.tt-reader-line.is-intro{color:var(--tt-soft)}
+.tt-reader-line:is(.is-intro,.is-break){color:var(--tt-soft)}
 .tt-reader-line.is-num{color:var(--tt-accent)}
 .tt-reader-line.is-center{justify-content:center;text-align:center}
 /* Иллюстрация. Место и вырез считает скрипт — те же числа идут на холст

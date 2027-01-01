@@ -196,6 +196,28 @@ assert.deepEqual(paginate([], metrics(100, 4)), [[]],
  assert.deepEqual(head[1].filter(l => l.pic || l.text).slice(0, 3).map(l => l.kind), ['pic', 'num', 'chapter'], 'над главой нет её картинки');
 }
 
+// Знак между сценами: любой из трёх видов — три звёздочки по центру, с пустой
+// строкой сверху и снизу, даже когда абзацы идут без пустых строк (ПК).
+for (const sign of ['⁂', '***', '* * *']) {
+ const blocks = blocksOf('', undefined, `Раз.\n\n${sign}\n\nДва.`);
+ assert.deepEqual(blocks.map(b => [b.kind, b.text]), [['para', 'Раз.'], ['break', '* * *'], ['para', 'Два.']],
+  'знак между сценами «' + sign + '» не распознан');
+ const [page] = paginate(blocks, metrics(100, 10, {after: kind => kind === 'para' ? 0 : 1}));
+ assert.deepEqual(page.map(l => l.text), ['Раз.', '', '* * *', '', 'Два.'], 'знак между сценами слипся с текстом');
+ assert.equal(page[2].center, true, 'знак между сценами стоит не по центру');
+ // Один перенос строки тоже отделяет знак от текста.
+ assert.equal(blocksOf('', undefined, `Раз.\n${sign}\nДва.`)[1].kind, 'break', 'знак прилип к соседней строке');
+}
+// Звёздочка внутри фразы и сноска знаком между сценами не становятся.
+for (const line of ['* Примечание.', '**', 'Плот * вода * небо'])
+ assert.equal(blocksOf('', undefined, line)[0].kind, 'para', '«' + line + '» принято за знак между сценами');
+// На тесной странице знак не выходит за сетку и ничего не теряется.
+for (let rows = 1; rows < 8; rows++) {
+ const pages = paginate(blocksOf('', undefined, 'раз два три четыре\n\n⁂\n\nпять шесть семь'), metrics(100, rows));
+ for (const page of pages) assert.ok(page.reduce((sum, l) => sum + l.rows, 0) <= rows, 'знак между сценами вытолкнул страницу за сетку');
+ assert.equal(pages.flat().map(l => l.text).filter(Boolean).join(' '), 'раз два три четыре * * * пять шесть семь', 'возле знака между сценами потерялся текст');
+}
+
 // Редактор: картинку ставят, переносят и убирают, текст автора остаётся целым.
 {
  const {outputFiles: made} = await build({stdin: {contents: "export * from './lib/story-edit.ts';export * from './lib/story-pictures.mjs';", resolveDir: root}, bundle: true, write: false, format: 'esm', platform: 'node'});
